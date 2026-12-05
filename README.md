@@ -1,9 +1,4 @@
 
-
-
-<img width="1536" height="1024" alt="image" src="https://github.com/user-attachments/assets/69bc2730-8bef-4b6d-beb6-65bebf284d42" />
-
-
 https://github.com/user-attachments/assets/c40fe32c-431b-4d5e-a219-47b8a352634b
 
 
