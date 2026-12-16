@@ -549,7 +549,7 @@ M.wallpaper = panel {
 }
 
 -- niri's overview backdrop. `place-within-backdrop` moves a surface rather than copying it, so the
--- overview gets its own plain copy. It exists only while niri's overview is open, so an animated
+-- overview gets its own blurred copy. It exists only while niri's overview is open, so an animated
 -- picture isn't repainted for nobody, and the picture comes from the desktop copy's cache entry.
 M.overview_wallpaper = panel {
     id = "paper-overview-wallpaper",
@@ -570,6 +570,7 @@ M.overview_wallpaper = panel {
             retain = true,
             width = "fill",
             height = "fill",
+            effect = { blur = theme.desk.overview_blur },
         }
     end,
 }

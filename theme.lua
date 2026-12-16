@@ -349,6 +349,8 @@ theme.desk = {
     music_h = s(200),
     music_value_w = s(44),
     note_h = s(190),
+    -- niri's overview backdrop only; the desk itself is never blurred. Sigma, as Dots' overview.
+    overview_blur = 32,
     quote_h = s(136),
     quote_pad_right = s(44),
     task_text_w = s(130),
