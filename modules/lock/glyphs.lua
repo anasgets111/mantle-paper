@@ -11,7 +11,6 @@ return {
     suspend = "suspend",
     less = "chevron-left",
     more = "chevron-right",
-    info = "dialog-information-symbolic",
     music = "music",
     play = "play",
     pause = "pause",

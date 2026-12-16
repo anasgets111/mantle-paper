@@ -256,7 +256,11 @@ return {
                 id = "awake", label = "Keep awake", seed = 61, tilt = -0.4,
                 icon = G.awake,
                 on = idle.manual,
-                status = idle.manual:map(function(v) return v and "Screen stays on" or "Off" end),
+                -- Another holder leaves the switch off (a click can't release it) but is named.
+                status = computed({ idle.manual, idle.others }, function(manual, others)
+                    if manual then return "Screen stays on" end
+                    return #others > 0 and "Held by " .. table.concat(others, ", ") or "Off"
+                end),
                 on_click = function() idle.set_manual(not idle.manual:get()) end,
             },
             tile {

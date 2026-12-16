@@ -1,6 +1,6 @@
 -- Idle settings, stages and the keep-awake hold, ported from ~/.config/mantle/lib/idle.lua.
--- Loading this fires nothing; `modules/lock/idle_run.lua` runs the stages, and only when
--- `idle.ENABLED` is true.
+-- Loading this fires nothing; `modules/lock/idle_run.lua` runs the stages while "Automatic actions"
+-- is on.
 --
 -- Each action's seconds count from the last input, so the order is whichever comes first. The plan
 -- turns them into a chain: a stage arms once its predecessor reports `done`, after the gap between
@@ -10,14 +10,7 @@ local paths = require("lib.paths")
 local util = require("lib.util")
 local G = require("modules.lock.glyphs")
 
--- Off until the paper shell is finished: no threshold is registered, so nothing dims, locks,
--- blanks or suspends, and no automatic (camera/mic) hold is taken. The settings page still edits
--- and saves every timer, and the manual keep-awake hold still works. Flip to true to switch on.
-local IDLE_ENABLED = false
-
 local idle = {}
-
-idle.ENABLED = IDLE_ENABLED
 
 idle.TICK = 1
 
@@ -198,10 +191,10 @@ local holding = state("lock.idle.holding", false)
 local PRIVACY = { { "camera_users", "camera" }, { "microphone_users", "microphone" }, { "screencast_users", "screen capture" } }
 
 -- Reasons this config would hold the session awake for. Camera/mic/screen holds are automatic
--- actions, so they wait for `idle.ENABLED`; the manual hold is a direct request and does not.
+-- actions, so they wait for "Automatic actions"; the manual hold is a direct request and does not.
 local function own_reasons(privacy, settings, manual)
     local reasons = manual and { "you asked" } or {}
-    if idle.ENABLED and settings.enabled and settings.privacy_auto_inhibit then
+    if settings.enabled and settings.privacy_auto_inhibit then
         for _, source in ipairs(PRIVACY) do
             if #((privacy or {})[source[1]] or {}) > 0 then reasons[#reasons + 1] = source[2] end
         end
@@ -237,9 +230,9 @@ idle.reasons = computed({ mantle.privacy, idle.settings, idle.manual, mantle.idl
     return foreign_reasons(own_reasons(privacy, settings, manual), settings, foreign)
 end, {})
 
---- Only other apps holding the session awake, by name.
-idle.others = computed({ idle.settings, mantle.idle }, function(settings, foreign)
-    return foreign_reasons({}, settings, foreign)
+--- Every hold but the manual one: automatic camera/mic/screen holds and other apps, by name.
+idle.others = computed({ mantle.privacy, idle.settings, mantle.idle }, function(privacy, settings, foreign)
+    return foreign_reasons(own_reasons(privacy, settings, false), settings, foreign)
 end, {})
 
 --- Make our logind hold match our reasons. The one writer, so the take/release count stays right.

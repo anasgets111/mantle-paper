@@ -11,9 +11,6 @@ local G = require("modules.lock.glyphs")
 local tooltip = require("components.tooltip")
 local rows = require("modules.settings.rows")
 
--- The page body: the notebook's content width less its 12 px right padding.
-local BODY_W = rows.WIDTH - theme.spacing.md
-
 -- The page is drawn inside the settings modal, so its notes hang from that surface.
 local tips = tooltip.new { id = "paper-idle-tip", parent = "paper-modal-host", side = "top" }
 local PROFILES = { { "ac", "Plugged in" }, { "battery", "On battery" } }
@@ -160,34 +157,6 @@ local function build(part)
     local list = {}
     local function add(node) list[#list + 1] = node end
     if part ~= "awake" then
-        if not idle.ENABLED then
-            -- A sticky note so nobody wonders why the timers do nothing yet. Two pitches tall, and
-            -- inset so its tilt clears the card's clip.
-            add(rect {
-                width = "fill",
-                height = rows.PITCH * 2,
-                padding = { left = theme.spacing.sm, top = theme.spacing.hairline },
-                children = {
-                    controls.sticky {
-                        width = BODY_W - theme.lock.disabled_note_inset,
-                        seed = 13,
-                        rotate = -0.6,
-                        tape = false,
-                        child = row {
-                            width = "fill",
-                            spacing = theme.spacing.snug,
-                            padding = { left = theme.spacing.lg, right = theme.spacing.lg, top = theme.spacing.md, bottom = theme.spacing.md },
-                            children = {
-                                icons.doodle(G.info, theme.icon.md),
-                                k.body("Idle actions are switched off in this build. Timers are saved for later.", theme.font.sm, {
-                                    align_v = "center", width = "fill", elide = "end",
-                                }),
-                            },
-                        },
-                    },
-                },
-            })
-        end
         add(rows.heading("When idle"))
         add(switch_row("enabled", "Automatic actions", settings:map(function(s) return s.enabled end),
             function(on) idle.write({ enabled = on }) end))

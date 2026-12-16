@@ -1,6 +1,6 @@
 -- Runs the idle stages: one idle threshold, then the clock tick walks the plan, arms the first
 -- stage not yet done, and fires it after its delay. Ported from
--- ~/.config/mantle/modules/global/idle.lua. Nothing registers while `idle.ENABLED` is false.
+-- ~/.config/mantle/modules/global/idle.lua. With "Automatic actions" off the tick does nothing.
 -- Returns the dim overlay panel.
 local util = require("lib.util")
 local compositor = require("lib.compositor")
@@ -32,48 +32,46 @@ local ACTIONS = {
     end,
 }
 
-if idle.ENABLED then
-    mantle.idle:register_threshold(idle.TICK, function()
-        -- Back-dated, so the countdown runs from the last input, not from this push.
-        since:set(mantle.clock:now() - idle.TICK)
-    end, function(cause)
-        idle.dimmed:set(false)
-        if cause == "input" then set_displays_powered(true) end
-        since:set(0)
-        armed_at:set({})
-        fired_at:set({})
-    end)
+mantle.idle:register_threshold(idle.TICK, function()
+    -- Back-dated, so the countdown runs from the last input, not from this push.
+    since:set(mantle.clock:now() - idle.TICK)
+end, function(cause)
+    idle.dimmed:set(false)
+    if cause == "input" then set_displays_powered(true) end
+    since:set(0)
+    armed_at:set({})
+    fired_at:set({})
+end)
 
-    mantle.clock:on_change(function(clock)
-        local started = since:get()
-        if started == 0 then return end
-        local settings = idle.settings:get()
-        if not settings.enabled or idle.sleep_held(settings, mantle.idle:get()) then
-            if next(armed_at:get()) ~= nil or next(fired_at:get()) ~= nil then
-                armed_at:set({})
-                fired_at:set({})
-            end
-            return
+mantle.clock:on_change(function(clock)
+    local started = since:get()
+    if started == 0 then return end
+    local settings = idle.settings:get()
+    if not settings.enabled or idle.sleep_held(settings, mantle.idle:get()) then
+        if next(armed_at:get()) ~= nil or next(fired_at:get()) ~= nil then
+            armed_at:set({})
+            fired_at:set({})
         end
-        local profile = idle.profile_of(mantle.power:get())
-        local armed = idle.armed(idle.plan(settings, profile))
-        -- A profile switch re-stamps: the old stamp was measured against the other profile's timeout.
-        local switched = armed_profile:get() ~= profile
-        armed_profile:set(profile)
-        local stamps = (not switched and armed_at:get()) or {}
-        local next_stamps = {}
-        if armed then
-            next_stamps[armed.key] = stamps[armed.key] or math.max(clock.monotonic, started)
-        end
-        armed_at:set(next_stamps)
-        if armed and clock.monotonic - next_stamps[armed.key] >= armed.delay
-            and fired_at:get()[armed.key] ~= next_stamps[armed.key] then
-            -- Once per arming: a terminal stage stays armed after acting.
-            fired_at:set({ [armed.key] = next_stamps[armed.key] })
-            ACTIONS[armed.key]()
-        end
-    end)
-end
+        return
+    end
+    local profile = idle.profile_of(mantle.power:get())
+    local armed = idle.armed(idle.plan(settings, profile))
+    -- A profile switch re-stamps: the old stamp was measured against the other profile's timeout.
+    local switched = armed_profile:get() ~= profile
+    armed_profile:set(profile)
+    local stamps = (not switched and armed_at:get()) or {}
+    local next_stamps = {}
+    if armed then
+        next_stamps[armed.key] = stamps[armed.key] or math.max(clock.monotonic, started)
+    end
+    armed_at:set(next_stamps)
+    if armed and clock.monotonic - next_stamps[armed.key] >= armed.delay
+        and fired_at:get()[armed.key] ~= next_stamps[armed.key] then
+        -- Once per arming: a terminal stage stays armed after acting.
+        fired_at:set({ [armed.key] = next_stamps[armed.key] })
+        ACTIONS[armed.key]()
+    end
+end)
 
 -- Dimming is a shade over every output rather than the backlight, so it works on an external
 -- monitor too. It takes no input: the next keystroke or move resumes and lifts it.

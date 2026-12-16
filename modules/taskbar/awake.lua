@@ -1,6 +1,6 @@
 -- Keep awake: a blue-pencil sticker left of the privacy stickers while the screen is held awake.
 -- A coffee cup for the quick-settings "Keep awake" hold, which a click releases; an open eye when
--- only other apps hold it (a video, a game), named in the tooltip. Nothing shows, and nothing takes
+-- only something else holds it (a video, a game, a call's microphone), named in the tooltip. Nothing shows, and nothing takes
 -- space, while nothing holds it.
 local theme = require("theme")
 local util = require("lib.util")
@@ -33,7 +33,7 @@ local function sticker(output, manual)
         width = theme.bar.indicator_w,
         height = "fill",
         hover = hovered,
-        accessible_name = manual and "Keep awake is on" or "Kept awake by another app",
+        accessible_name = manual and "Keep awake is on" or "Kept awake by " .. table.concat(idle.others:get(), ", "),
         cursor = manual and "pointer" or nil,
         on_click = manual and function() idle.set_manual(false) end or nil,
         on_drag = manual and press.track(slot) or nil,
