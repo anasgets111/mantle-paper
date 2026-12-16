@@ -4,6 +4,7 @@
 local theme = require("theme")
 local k = require("lib.paper")
 local util = require("lib.util")
+local apps = require("lib.apps")
 local controls = require("components.controls")
 local icons = require("components.icons")
 local G = require("modules.quick.glyphs")
@@ -16,12 +17,13 @@ local SENSORS = {
     { key = "screencast_users", kind = "screen", icon = G.screen },
 }
 
-local function names(users)
+local function names(users, applications)
     local seen, out = {}, {}
     for _, user in ipairs(users or {}) do
-        if not seen[user.app_name] then
-            seen[user.app_name] = true
-            out[#out + 1] = user.app_name
+        local name = apps.label(applications, user.app_name)
+        if not seen[name] then
+            seen[name] = true
+            out[#out + 1] = name
         end
     end
     return table.concat(out, ", ")
@@ -30,11 +32,11 @@ end
 local M = {}
 
 --- The sensors in use, in a fixed order: `{ { kind, icon, apps }, ... }`.
-M.in_use = mantle.privacy:map(function(p)
+M.in_use = computed({ mantle.privacy, mantle.applications }, function(p, applications)
     local list = {}
     for _, sensor in ipairs(SENSORS) do
-        local apps = names(p[sensor.key])
-        if apps ~= "" then list[#list + 1] = { kind = sensor.kind, icon = sensor.icon, apps = apps } end
+        local used_by = names(p and p[sensor.key], applications)
+        if used_by ~= "" then list[#list + 1] = { kind = sensor.kind, icon = sensor.icon, apps = used_by } end
     end
     return list
 end, {})

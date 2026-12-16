@@ -5,6 +5,7 @@
 local theme = require("theme")
 local k = require("lib.paper")
 local util = require("lib.util")
+local apps = require("lib.apps")
 local controls = require("components.controls")
 local quick = require("modules.quick")
 local icons = require("modules.taskbar.icons")
@@ -33,7 +34,11 @@ local fake = state("taskbar.privacy_fake", false)
 
 local function users(p, f, s)
     local out = {}
-    for _, u in ipairs(p and p[s.field] or {}) do out[#out + 1] = u.app_name end
+    local applications = mantle.applications:get()
+    for _, u in ipairs(p and p[s.field] or {}) do
+        local name = apps.label(applications, u.app_name)
+        if util.index_of(out, name) == nil then out[#out + 1] = name end
+    end
     for _, name in ipairs(f and f[s.key] or {}) do out[#out + 1] = name end
     return out
 end

@@ -20,6 +20,19 @@ function M.by_id(applications, id)
     return M.entry(applications, id)
 end
 
+-- A readable app name for a raw holder or process name: Electron inhibitors send an executable
+-- path, PipeWire may fall back to the process name. Basename, then the installed entry's Name, by
+-- app id or else by icon (`claude-desktop` is the icon of `com.anthropic.Claude`). "" stays "".
+function M.label(applications, raw)
+    local base = (raw or ""):match("[^/]*$")
+    if base == "" then return "" end
+    local entry = M.entry(applications, base)
+    if not entry then
+        entry = util.find(applications and applications.entries or {}, function(e) return e.icon == base end)
+    end
+    return entry and entry.name or base
+end
+
 -- `action`: a key from the entry's `actions`, launched instead of its main command.
 function M.launch(id, action)
     if action then mantle.applications:launch_action(id, action) else mantle.applications:launch(id) end

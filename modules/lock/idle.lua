@@ -8,6 +8,7 @@
 -- and `battery`.
 local paths = require("lib.paths")
 local util = require("lib.util")
+local apps = require("lib.apps")
 local G = require("modules.lock.glyphs")
 
 local idle = {}
@@ -213,12 +214,13 @@ function idle.sleep_held(settings, foreign)
 end
 
 -- Other apps' holders by name, once each, appended to `reasons`.
-local function foreign_reasons(reasons, settings, foreign)
+local function foreign_reasons(reasons, settings, foreign, applications)
     local seen = {}
     for _, name in ipairs(reasons) do seen[name] = true end
     local function add(list)
         for _, holder in ipairs(list or {}) do
-            local name = holder.who ~= "" and holder.who or holder.why ~= "" and holder.why or "another app"
+            local who = apps.label(applications, holder.who)
+            local name = who ~= "" and who or holder.why ~= "" and holder.why or "another app"
             if not seen[name] then
                 seen[name] = true
                 reasons[#reasons + 1] = name
@@ -231,13 +233,13 @@ local function foreign_reasons(reasons, settings, foreign)
 end
 
 --- Everything named as holding the session awake, ours and other apps'.
-idle.reasons = computed({ mantle.privacy, idle.settings, idle.manual, mantle.idle }, function(privacy, settings, manual, foreign)
-    return foreign_reasons(own_reasons(privacy, settings, manual), settings, foreign)
+idle.reasons = computed({ mantle.privacy, idle.settings, idle.manual, mantle.idle, mantle.applications }, function(privacy, settings, manual, foreign, applications)
+    return foreign_reasons(own_reasons(privacy, settings, manual), settings, foreign, applications)
 end, {})
 
 --- Every hold but the manual one: automatic camera/mic/screen holds and other apps, by name.
-idle.others = computed({ mantle.privacy, idle.settings, mantle.idle }, function(privacy, settings, foreign)
-    return foreign_reasons(own_reasons(privacy, settings, false), settings, foreign)
+idle.others = computed({ mantle.privacy, idle.settings, mantle.idle, mantle.applications }, function(privacy, settings, foreign, applications)
+    return foreign_reasons(own_reasons(privacy, settings, false), settings, foreign, applications)
 end, {})
 
 --- Make our logind hold match our reasons. The one writer, so the take/release count stays right.
