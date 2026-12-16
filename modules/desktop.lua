@@ -527,6 +527,8 @@ M.wallpaper = panel {
             height = "fill",
             -- Fit leaves bars on a screen of another shape: dark desk, opaque.
             background = theme.DESK_BACKDROP,
+            -- The handler is only for the right-click menu; the desk is not a button.
+            cursor = "default",
             on_click = function(r, button, p)
                 if button == "right" then open_menu(r.x + p.x, r.y + p.y) end
             end,
