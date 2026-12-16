@@ -548,6 +548,32 @@ M.wallpaper = panel {
     end,
 }
 
+-- niri's overview backdrop. `place-within-backdrop` moves a surface rather than copying it, so the
+-- overview gets its own plain copy. It exists only while niri's overview is open, so an animated
+-- picture isn't repainted for nobody, and the picture comes from the desktop copy's cache entry.
+M.overview_wallpaper = panel {
+    id = "paper-overview-wallpaper",
+    namespace = "paper-overview-wallpaper",
+    visible = mantle.workspaces:map(function(w) return w.compositor == "niri" and w.overview_open == true end, false),
+    layer = "background",
+    anchor = { top = true, bottom = true, left = true, right = true },
+    width = "fill",
+    height = "fill",
+    exclusive_zone = "ignore",
+    background = theme.DESK_BACKDROP,
+    child = function(output)
+        return image {
+            id = "paper-overview-wallpaper-image",
+            source = wallpaper.path_of(output),
+            fit = wallpaper.fit_of(output),
+            async = true,
+            retain = true,
+            width = "fill",
+            height = "fill",
+        }
+    end,
+}
+
 M.cards = panel {
     id = "paper-cards",
     namespace = "paper-cards",
