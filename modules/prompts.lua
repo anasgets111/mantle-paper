@@ -67,12 +67,13 @@ end
 local function wifi_note(n)
     local ssid = n.password_ssid
     local e = n.connect_error
-    return {
-        title("Key for " .. ssid),
-        e and e.ssid == ssid and k.body("That key didn't work: " .. e.message, theme.font.md, { foreground = theme.DEEP_RED, width = "fill", wrap = "word" }) or false,
-        field("wifi", "Password, then Enter", { capability = "network", action = "connect" }, true),
-        buttons({ cancel_button() }),
-    }
+    local list = { title("Key for " .. ssid) }
+    if e and e.ssid == ssid then
+        list[#list + 1] = k.body("That key didn't work: " .. e.message, theme.font.md, { foreground = theme.DEEP_RED, width = "fill", wrap = "word" })
+    end
+    list[#list + 1] = field("wifi", "Password, then Enter", { capability = "network", action = "connect" }, true)
+    list[#list + 1] = buttons({ cancel_button() })
+    return list
 end
 
 -- NetworkManager asks for one secret per field; each field answers through its own secure line.

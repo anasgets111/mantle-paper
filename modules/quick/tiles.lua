@@ -11,6 +11,27 @@ local scheme = require("lib.scheme")
 local nightlight = require("modules.nightlight")
 
 local TW, TH = theme.quick.tile_w, theme.quick.tile_h
+-- Which list is open under the sheet: "" or "sinks", "sources", "wifi", "bluetooth".
+local chooser = state("quick.chooser", "")
+
+-- The chevron that opens a tile's list (`kind`); shown while the tile is on.
+local function chevron(kind, on, ink, label)
+    return rect {
+        width = theme.control.chip,
+        height = "fill",
+        visible = on,
+        cursor = "pointer",
+        accessible_name = label .. " list",
+        on_click = function() chooser:set(chooser:get() == kind and "" or kind) end,
+        children = {
+            rect {
+                align_h = "center",
+                align_v = "center",
+                children = { icons.doodle(chooser:map(function(v) return v == kind and "chevron-up" or "chevron-down" end), theme.icon.md, ink) },
+            },
+        },
+    }
+end
 
 local function tile(o)
     local hovered = hover("quick.tile." .. o.id)
@@ -65,6 +86,8 @@ local function tile(o)
                             k.body(o.status, theme.font.caption, { foreground = ink, elide = "end", width = "fill" }),
                         },
                     },
+                    -- `nil` ends the list early on the tiles without a chevron.
+                    o.chooser and chevron(o.chooser, on, ink, o.label) or nil,
                 },
             },
             -- Keyboard focus: a blue pencil loop instead of the engine's ring.
@@ -123,7 +146,7 @@ return {
     build = function(tips)
         local tiles = {
             tile {
-                id = "wifi", label = "Wi-Fi", seed = 41, tilt = -0.6,
+                id = "wifi", label = "Wi-Fi", seed = 41, tilt = -0.6, chooser = "wifi",
                 icon = wifi_on:map(function(v) return v and G.wifi or G.wifi_off end),
                 on = wifi_on,
                 status = network:map(function(n)
@@ -137,7 +160,7 @@ return {
                 end,
             },
             tile {
-                id = "bluetooth", label = "Bluetooth", seed = 43, tilt = 0.6,
+                id = "bluetooth", label = "Bluetooth", seed = 43, tilt = 0.6, chooser = "bluetooth",
                 icon = bt_on:map(function(v) return v and G.bluetooth or G.bluetooth_off end),
                 on = bt_on,
                 status = mantle.bluetooth:map(function(b)

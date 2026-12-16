@@ -12,6 +12,7 @@ local ui_state = require("lib.ui_state")
 local tiles = require("modules.quick.tiles")
 local privacy = require("modules.quick.privacy")
 local devices = require("modules.quick.devices")
+local networks = require("modules.quick.networks")
 local G = require("modules.quick.glyphs")
 local tooltip = require("components.tooltip")
 local recorder = require("modules.recorder")
@@ -265,7 +266,8 @@ local flagged = section:map(function(s) return s == "privacy" end)
 
 -- The open device list's kind and devices, as a key: the sheet is rebuilt only when it opens,
 -- closes, or its devices come or go, not on every volume push.
-local listed = computed({ chooser, mantle.audio }, function(kind, a)
+local listed = computed({ chooser, mantle.audio, mantle.network, mantle.bluetooth }, function(kind, a, n, b)
+    if kind == "wifi" or kind == "bluetooth" then return networks.key(kind, n, b) end
     if kind == "" or not a then return "" end
     local parts = { kind }
     for _, d in ipairs(a[kind] or {}) do parts[#parts + 1] = d.id .. "=" .. d.name end
@@ -276,8 +278,14 @@ local function build_sheet(count, lit, in_use, mic_shown, key, output)
     local rows = (count + 1) // 2
     local strip = privacy.height(#in_use)
     local kind = key:match("^[^\n]*")
-    local list = kind ~= "" and devices.build(kind, mantle.audio:get(), W - 2 * PAD, tips) or nil
-    local list_h = list and devices.height(#(mantle.audio:get()[kind] or {})) + GAP or 0
+    local list, list_h = nil, 0
+    if kind == "wifi" or kind == "bluetooth" then
+        list, list_h = networks.build(kind, W - 2 * PAD, tips, close)
+        list_h = list_h + GAP
+    elseif kind ~= "" then
+        list = devices.build(kind, mantle.audio:get(), W - 2 * PAD, tips)
+        list_h = devices.height(#(mantle.audio:get()[kind] or {})) + GAP
+    end
     local slider_row = theme.control.option + GAP
     local height = 2 * PAD + theme.control.button + GAP + theme.controls.divider_thickness + GAP + slider_row
         + (strip > 0 and strip + GAP or 0) + (mic_shown and slider_row or 0) + list_h + (lit and slider_row or 0)
@@ -293,6 +301,7 @@ local function build_sheet(count, lit, in_use, mic_shown, key, output)
     if kind == "sources" then body[#body + 1] = list end
     body[#body + 1] = brightness
     body[#body + 1] = row { width = "fill", wrap = true, spacing = theme.spacing.sm, line_spacing = theme.spacing.snug, children = tiles.build(tips) }
+    if kind == "wifi" or kind == "bluetooth" then body[#body + 1] = list end
     return k.card {
         width = W,
         height = math.min(height, max_height),
