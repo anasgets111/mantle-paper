@@ -22,9 +22,11 @@ local startmenu = require("modules.startmenu")
 local settings = require("modules.settings")
 -- Its widget lives in the taskbar; listed here for its popups.
 local updates = require("modules.updates")
+-- Wi-Fi keys, VPN secrets and Bluetooth pairing, asked wherever you are.
+local prompts = require("modules.prompts")
 
 local surfaces = { desktop.wallpaper, desktop.cards, modal_host }
-for _, group in ipairs({ desktop, taskbar, notifications, osd, quick, lock, startmenu, settings, updates }) do
+for _, group in ipairs({ desktop, taskbar, notifications, osd, quick, lock, startmenu, settings, updates, prompts }) do
     table.move(group.surfaces, 1, #group.surfaces, #surfaces + 1, surfaces)
 end
 

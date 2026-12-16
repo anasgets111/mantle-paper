@@ -1,7 +1,6 @@
--- Bluetooth page: adapter power and visibility, the pairing question, connected and paired
--- devices, and a search for new ones. A search this page starts stops when the notebook closes.
+-- Bluetooth page: adapter power and visibility, connected and paired devices, and a search for new
+-- ones; pairing questions are asked on modules/prompts.lua's note. A search this page starts stops when the notebook closes.
 local theme = require("theme")
-local k = require("lib.paper")
 local c = require("components.controls")
 local rows = require("modules.settings.rows")
 local ui_state = require("lib.ui_state")
@@ -10,15 +9,6 @@ local icons = require("modules.settings.icons")
 local bt = mantle.bluetooth
 
 local BUSY = { pairing = "pairing…", connecting = "connecting…", disconnecting = "disconnecting…" }
-
-local PROMPTS = {
-    confirm = "Does %s show %s?",
-    authorize = "%s wants to pair",
-    service = "%s wants to connect",
-    display = "Type %s on %s, then Enter",
-    pin_entry = "PIN for %s",
-    passkey_entry = "Passkey for %s",
-}
 
 local searching = state("settings.bluetooth.searching", false)
 
@@ -58,55 +48,6 @@ local function section(title, field, build)
             table.sort(devices, function(a, b) return name_of(a):lower() < name_of(b):lower() end)
             for _, d in ipairs(devices) do list[#list + 1] = build(d) end
             return list
-        end),
-    }
-end
-
--- The pairing question on a sticky note. Entry kinds take the secret through `secure_submit`.
-local function pairing_card(r)
-    local who = r.name ~= "" and (r.name .. " (" .. r.mac .. ")") or r.mac
-    local question = r.kind == "display" and string.format(PROMPTS.display, r.code or "", who)
-        or r.kind == "confirm" and string.format(PROMPTS.confirm, who, r.code or "")
-        or string.format(PROMPTS[r.kind] or "%s", who)
-    local controls = {}
-    if r.kind == "pin_entry" or r.kind == "passkey_entry" then
-        controls = {
-            c.field {
-                id = "settings.bluetooth.pin",
-                width = theme.settings.pair_code_w,
-                size = theme.font.xl,
-                placeholder = r.kind == "pin_entry" and "PIN" or "Passkey",
-                autofocus = true,
-                secure_submit = { capability = "bluetooth", action = "pair", name = r.id .. "/" .. r.mac },
-                on_cancel = function() bt:answer_pairing(r.mac, false) end,
-            },
-        }
-    elseif r.kind ~= "display" then
-        controls = {
-            rows.button("bt.accept", r.kind == "confirm" and "It matches" or "Allow", "primary",
-                function() bt:answer_pairing(r.mac, true) end),
-            rows.button("bt.reject", "Refuse", "danger", function() bt:answer_pairing(r.mac, false) end),
-        }
-    end
-    return rows.sticky(column {
-        spacing = theme.spacing.snug,
-        children = {
-            k.hand(question, theme.font.title, { font_weight = theme.BOLD, max_width = theme.settings.pair_title_w, wrap = "word" }),
-            row { spacing = theme.spacing.md, children = controls },
-        },
-    }, 7)
-end
-
-local function pairing_note()
-    local asked = bt:map(function(b)
-        local r = b.pairing_request
-        return r and (r.id .. "#" .. r.kind) or ""
-    end, "")
-    return column {
-        width = "fill",
-        children = asked:map(function(key)
-            if key == "" then return {} end
-            return { pairing_card(bt:get().pairing_request) }
         end),
     }
 end
@@ -194,7 +135,6 @@ return {
                     }),
                 },
             },
-            pairing_note(),
             section("Connected", "connected_devices", function(d)
                 return device_row(d, {
                     rows.action("bt.off." .. d.mac, "Disconnect", function() bt:disconnect(d.mac) end),

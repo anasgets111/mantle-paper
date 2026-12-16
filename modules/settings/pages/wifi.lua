@@ -1,5 +1,5 @@
--- Wi-Fi page: radio power, wired link, visible networks (join, disconnect, forget), the password
--- line for a secured join, a hidden network, and VPN profiles with their secret prompts.
+-- Wi-Fi page: radio power, wired link, visible networks (join, disconnect, forget), a hidden
+-- network, and VPN profiles. Keys and VPN secrets are asked on modules/prompts.lua's note.
 local theme = require("theme")
 local c = require("components.controls")
 local rows = require("modules.settings.rows")
@@ -8,11 +8,6 @@ local icons = require("modules.settings.icons")
 local ui_state = require("lib.ui_state")
 
 local net = mantle.network
-
--- A Connect link can sit far down a long list; the key line is at the top, so go there.
-net:map(function(n) return n.password_ssid ~= nil end, false):on_change(function(asking)
-    if asking then scroll("settings.scroll.wifi"):scroll_to(0) end
-end)
 
 -- NetworkManager's activation steps, including the ones it starts itself (auto-connect, roaming).
 local CONNECTING = { prepare = true, config = true, need_auth = true, ip_config = true, ip_check = true, secondaries = true }
@@ -71,36 +66,6 @@ local function ethernet_rows()
                     id = "settings.wifi.ethernet",
                     value = net:map(function(n) return n.ethernet_enabled end, false),
                     on_toggle = function(on) net:set_ethernet_enabled(on) end,
-                },
-            }),
-        },
-    }
-end
-
--- The key line: shown while NetworkManager waits for a secured network's key. The key goes
--- straight to the engine through `secure_submit`; Lua never sees it.
-local function password_rows()
-    return column {
-        width = "fill",
-        visible = net:map(function(n) return n.password_ssid ~= nil end, false),
-        children = {
-            rows.line({
-                icons.glyph("password", theme.icon.md),
-                rows.label(net:map(function(n)
-                    return n.password_ssid and ("Key for " .. n.password_ssid) or ""
-                end, "")),
-            }, {
-                rows.button("wifi.cancel", "Cancel", "plain", function() net:cancel_connect() end),
-            }),
-            rows.line({
-                c.field {
-                    id = "settings.wifi.key",
-                    width = theme.settings.wifi_passphrase_w,
-                    size = theme.font.lg,
-                    placeholder = "Password, then Enter",
-                    autofocus = true,
-                    secure_submit = { capability = "network", action = "connect" },
-                    on_cancel = function() net:cancel_connect() end,
                 },
             }),
         },
@@ -249,43 +214,6 @@ local function vpn_rows()
     }
 end
 
--- NetworkManager asks for one secret per field; each field answers through its own secure line.
-local function vpn_secret_rows()
-    local asked = net:map(function(n)
-        local s = n.vpn_secret
-        return s and (s.id .. "#" .. table.concat(s.fields, ",")) or ""
-    end, "")
-    return column {
-        width = "fill",
-        children = asked:map(function(key)
-            local s = net:get().vpn_secret
-            if key == "" or not s then return {} end
-            local list = {
-                rows.line({
-                    icons.glyph("password", theme.icon.md),
-                    rows.label((s.retry and "Try again: " or "") .. s.vpn_id .. " needs a secret"),
-                }, {
-                    rows.button("vpn.cancel", "Cancel", "plain", function() net:cancel_vpn_secret() end),
-                }),
-            }
-            for _, field in ipairs(s.fields) do
-                list[#list + 1] = rows.line({
-                    rows.label(field, { width = theme.settings.vpn_label_w }),
-                    c.field {
-                        id = "settings.vpn.secret." .. field,
-                        width = theme.settings.vpn_field_w,
-                        size = theme.font.lg,
-                        placeholder = "Then Enter",
-                        secure_submit = { capability = "network", action = "vpn_secret", name = s.id .. "/" .. field },
-                        on_cancel = function() net:cancel_vpn_secret() end,
-                    },
-                })
-            end
-            return list
-        end),
-    }
-end
-
 local function vpn_error_row()
     return column {
         width = "fill",
@@ -308,7 +236,6 @@ return {
     build = function()
         local list = radio_rows()
         list[#list + 1] = ethernet_rows()
-        list[#list + 1] = password_rows()
         list[#list + 1] = error_row()
         list[#list + 1] = rows.heading("Visible networks")
         list[#list + 1] = network_list(false)
@@ -318,7 +245,6 @@ return {
             if open then more_open:set(false) end
         end)
         list[#list + 1] = rows.heading("VPN")
-        list[#list + 1] = vpn_secret_rows()
         list[#list + 1] = vpn_error_row()
         list[#list + 1] = vpn_rows()
         return list

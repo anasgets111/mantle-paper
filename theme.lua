@@ -266,6 +266,11 @@ theme.bar = {
     urgent_dot = s(10),
 }
 
+theme.prompt = {
+    pad = s(28),
+    width = s(480),
+}
+
 theme.catcher = {
     bottom_pad = s(56),
 }
@@ -616,8 +621,6 @@ theme.settings = {
     page_w = s(800), page_h = s(680),
     page_rule_margin = s(70),
     page_x = s(200),
-    pair_code_w = s(260),
-    pair_title_w = s(560),
     row_pitch = s(34),
     row_sink = s(6),
     row_w = s(672),
@@ -650,8 +653,6 @@ theme.settings = {
     tabs_offset_y = s(74),
     tabs_w = s(222),
     top = s(22),
-    vpn_field_w = s(360),
-    vpn_label_w = s(140),
     wallpaper_badge = s(24),
     wallpaper_badge_offset = s(9),
     wallpaper_border = s(6),
@@ -668,7 +669,6 @@ theme.settings = {
     wallpaper_tape_lift = s(7),
     wifi_hidden_label_w = s(170),
     wifi_lock_slot_w = s(16),
-    wifi_passphrase_w = s(420),
     wifi_ssid_w = s(300),
     wifi_strength_w = s(58),
 }
