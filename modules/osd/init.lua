@@ -5,6 +5,7 @@ local k = require("lib.paper")
 local util = require("lib.util")
 local icons = require("components.icons")
 local osd = require("modules.osd.service")
+require("modules.osd.power")
 
 local H = theme.osd.height
 local BAR = theme.osd.track_w

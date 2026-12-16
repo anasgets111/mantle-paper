@@ -21,7 +21,8 @@ local function clock12(t)
     return (s:gsub("^0", ""))
 end
 
-local player = mantle.mpris:map(function(m) return m.players[1] end, nil)
+-- The same player as the notification centre's card: the playing one, else the longest-running.
+local player = require("modules.notifications.media").player
 -- With nothing playing the music card says so: no stand-in track, an empty line, controls that do
 -- nothing. A player with no track (playerctld's proxy, a closed tab) counts as nothing.
 local has_player = player:map(function(p) return p ~= nil and p.title ~= "" end)

@@ -40,9 +40,12 @@ function M.volume_name(a)
     return v > 66 and "volume-high" or v > 33 and "volume-medium" or "volume-low"
 end
 
+local PLUGGED = { charging = ", charging", pending_charge = ", plugged in", fully_charged = ", full" }
+
 function M.battery_name(b)
     if not b or not b.present then return "battery-0" end
-    if b.state == "charging" then return "battery-charging" end
+    -- Held at a charge limit or full still means plugged in, so it keeps the plug's bolt.
+    if PLUGGED[b.state] then return "battery-charging" end
     return "battery-" .. math.max(0, math.min(4, math.floor((b.percent + 12) / 25)))
 end
 
@@ -69,7 +72,7 @@ local function status_text()
     if s then parts[#parts + 1] = s.muted and "Muted" or ("Volume " .. math.floor((s.volume or 0) + 0.5) .. "%") end
     local bat = mantle.battery:get()
     if bat and bat.present then
-        parts[#parts + 1] = "Battery " .. bat.percent .. "%" .. (bat.state == "charging" and ", charging" or "")
+        parts[#parts + 1] = "Battery " .. bat.percent .. "%" .. (PLUGGED[bat.state] or "")
     end
     return table.concat(parts, " \u{00B7} ")
 end

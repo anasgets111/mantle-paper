@@ -36,7 +36,7 @@ end
 local function section(title, field, build)
     local shape = bt:map(function(b)
         if not b.enabled then return "" end
-        return rows.key(b[field], { "mac", "name", "busy", "battery" })
+        return rows.key(b[field], { "mac", "name", "busy", "battery", "blocked" })
     end, "")
     return column {
         width = "fill",
@@ -141,8 +141,10 @@ return {
                 }, d.battery and (d.battery .. "%") or nil)
             end),
             section("Paired", "paired_devices", function(d)
-                return device_row(d, d.blocked and { rows.caption("blocked") } or {
-                    rows.action("bt.on." .. d.mac, "Connect", function() bt:connect(d.mac) end),
+                -- A blocked device cannot connect; Forget is its way out, since nothing here unblocks.
+                return device_row(d, {
+                    d.blocked and rows.caption("blocked")
+                        or rows.action("bt.on." .. d.mac, "Connect", function() bt:connect(d.mac) end),
                     rows.action("bt.forget." .. d.mac, "Forget", function() bt:forget(d.mac) end),
                 })
             end),

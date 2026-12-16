@@ -15,13 +15,8 @@ local W, H, ART = theme.lock.media_w, theme.lock.media_h, theme.lock.media_art
 
 local M = {}
 
---- The player to show: the playing one, else the longest-running; nil with none.
-M.player = mantle.mpris:map(function(mpris)
-    for _, p in ipairs(mpris.players) do
-        if p.play_state == "playing" then return p end
-    end
-    return mpris.players[1]
-end, nil)
+--- The player to show: the notification centre's, the playing one, else the longest-running.
+M.player = require("modules.notifications.media").player
 
 local function art(p)
     -- Only a local file: an `https` art URL would need fetching, and the lock should not reach out.
