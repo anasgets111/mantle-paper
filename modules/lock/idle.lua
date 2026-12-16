@@ -4,7 +4,7 @@
 --
 -- Each action's seconds count from the last input, so the order is whichever comes first. The plan
 -- turns them into a chain: a stage arms once its predecessor reports `done`, after the gap between
--- their times. Dim is no timer of its own: a warning just before the first action. Profiles: `ac`
+-- their times. Dim is no timer of its own: a warning 5 s before the screen goes off. Profiles: `ac`
 -- and `battery`.
 local paths = require("lib.paths")
 local util = require("lib.util")
@@ -74,8 +74,8 @@ local DEFAULTS = {
     },
 }
 
--- How long before the first action the screen dims: 20 s, or half the wait when that is shorter.
-local DIM_LEAD = 20
+-- How long before the screen goes off it dims: 5 s, or half the wait when that is shorter.
+local DIM_LEAD = 5
 
 -- Files before `v = 2` held each step's seconds counted from the step before, in a dragged order:
 -- add them up once, in that order, so the old timings carry over.
@@ -161,14 +161,15 @@ function idle.plan(settings, profile)
             list[#list + 1] = { key = key, title = idle.stage(key).title, at = sec, rank = rank }
         end
     end
+    local off = util.find(list, function(entry) return entry.key == "dpms" end)
+    if numbers.dim_on and off then
+        -- Ranked between lock and screen off, so a lock at the same second still comes first.
+        list[#list + 1] = { key = "dim", title = idle.stage("dim").title, at = off.at - math.min(DIM_LEAD, off.at // 2), rank = 1.5 }
+    end
     table.sort(list, function(x, y)
         if x.at ~= y.at then return x.at < y.at end
         return x.rank < y.rank
     end)
-    if numbers.dim_on and list[1] then
-        local first = list[1].at
-        table.insert(list, 1, { key = "dim", title = idle.stage("dim").title, at = first - math.min(DIM_LEAD, first // 2) })
-    end
     local from = 0
     for _, entry in ipairs(list) do
         entry.delay = entry.at - from

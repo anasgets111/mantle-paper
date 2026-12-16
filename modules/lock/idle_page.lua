@@ -211,7 +211,7 @@ local function build(part)
             },
         })
         add(stages)
-        add(setting_toggle_profile("dim", "Dim the screen first, as a warning"))
+        add(setting_toggle_profile("dim", "Dim 5 seconds before the screen turns off"))
         add(rows.note("Times count from your last input; the rows keep the order they run in."))
     end
     if part ~= "idle" then
