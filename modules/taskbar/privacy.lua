@@ -21,6 +21,18 @@ local SENSORS = {
 local BY_KEY = {}
 for _, s in ipairs(SENSORS) do BY_KEY[s.key] = s end
 
+-- A muted microphone stays in use but hears nothing: its sticker crosses out and fades to pencil.
+local mic_muted = mantle.audio:map(function(a)
+    for _, src in ipairs(a.sources or {}) do
+        if src.active then return src.muted end
+    end
+    return false
+end, false)
+
+local function muted(s)
+    return s.key == "mic" and mic_muted or false
+end
+
 -- TEST-ONLY: `mantle set taskbar.privacy_fake '{"mic":["Discord"]}'` adds fake users per sensor key.
 local fake = state("taskbar.privacy_fake", false)
 
@@ -59,7 +71,9 @@ end
 local function sticker(output, s)
     local slot = "taskbar.privacy." .. output .. "." .. s.key
     local loop = controls.pencil_loop(theme.bar.indicator_loop_w, theme.bar.indicator_loop_h, #s.key * 7)
-    loop.stroke = theme.RED
+    local off = muted(s)
+    local ink = util.choose(off, theme.INK_SOFT, theme.RED)
+    loop.stroke = ink
     loop.stroke_width = 1.6
     local hovered = hover(slot)
     return tips.wrap(rect {
@@ -67,7 +81,7 @@ local function sticker(output, s)
         width = theme.bar.indicator_w,
         height = "fill",
         hover = hovered,
-        accessible_name = s.label .. " in use",
+        accessible_name = util.choose(off, s.label .. " in use, muted", s.label .. " in use"),
         cursor = "pointer",
         on_click = function(r) quick.open(r, "privacy", output) end,
         on_drag = press.track(slot),
@@ -95,14 +109,16 @@ local function sticker(output, s)
                             rect {
                                 align_h = "center",
                                 align_v = "center",
-                                children = { icons.doodle(s.glyph, icons.STATUS, theme.RED) },
+                                children = { icons.doodle(util.choose(off, s.glyph .. "-off", s.glyph), icons.STATUS, ink) },
                             },
                         },
                     },
                 },
             },
         },
-    }, slot, function() return s.label .. ": " .. names(s) end)
+    }, slot, function()
+        return s.label .. (util.get(off) and " (muted)" or "") .. ": " .. names(s)
+    end)
 end
 
 function M.indicators(output)
