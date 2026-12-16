@@ -7,6 +7,7 @@ local rows = require("modules.settings.rows")
 local tips = require("modules.settings.tips")
 local icons = require("modules.settings.icons")
 local ui_state = require("lib.ui_state")
+local util = require("lib.util")
 
 local net = mantle.network
 
@@ -94,13 +95,20 @@ local function details_rows()
             return dev and dev.connected and fn(dev) or ""
         end, "")
     end
+    -- The saved custom servers, "" while DHCP's are used.
+    local custom = current:map(function(pr)
+        local list = {}
+        for _, ip in ipairs({ pr and pr.ipv4, pr and pr.ipv6 }) do
+            if ip and ip.ignore_auto_dns then table.move(ip.dns, 1, #ip.dns, #list + 1, list) end
+        end
+        return table.concat(list, ", ")
+    end)
     -- Rebuilt per network, not on every push.
     return column {
         width = "fill",
         children = current:map(function(pr) return pr and pr.uuid or "" end):map(function(uuid)
             local pr = current:get()
             if uuid == "" or not pr then return {} end
-            local custom = pr.ipv4 and pr.ipv4.ignore_auto_dns and table.concat(pr.ipv4.dns, ", ") or ""
             local list = {
                 rows.heading("This network"),
                 rows.line({ rows.label("Address") }, { rows.caption(from_device(function(d) return d.wifi_ip or "getting one…" end)) }),
@@ -119,7 +127,8 @@ local function details_rows()
                         id = "settings.wifi.metered",
                         value = current:map(function(p) return p ~= nil and p.metered == "yes" end),
                         on_toggle = function(on)
-                            net:update_profile(uuid, { metered = on and "yes" or "no" })
+                            -- Off hands it back to NetworkManager, which guesses (a phone hotspot reads as metered).
+                            net:update_profile(uuid, { metered = on and "yes" or "unknown" })
                             net:reapply_profile(uuid)
                         end,
                     },
@@ -130,10 +139,12 @@ local function details_rows()
                         id = "settings.wifi.dns",
                         width = theme.settings.wifi_ssid_w,
                         size = theme.font.lg,
-                        initial_text = custom,
-                        placeholder = "Automatic, or servers then Enter",
+                        placeholder = custom:map(function(list) return list ~= "" and list or "Automatic" end),
                         on_submit = function(text) dns_error:set(set_dns(pr, text)) end,
                     },
+                }, {
+                    util.with(rows.action("wifi.dns.auto", "Automatic", function() dns_error:set(set_dns(pr, "")) end),
+                        "visible", custom:map(function(list) return list ~= "" end)),
                 }),
             }
             local problem = computed({ dns_error, profiles }, function(e, p)
