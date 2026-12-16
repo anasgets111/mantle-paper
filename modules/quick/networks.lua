@@ -21,10 +21,16 @@ end
 
 local function bt_name(d) return d.name ~= "" and d.name or d.mac end
 
--- Paired devices, connected first, then by name.
+-- Paired devices, connected first, then by name. The capability splits them: `paired_devices` holds
+-- only the ones not connected, so connected ones are copied in with `connected` set.
 local function paired(b)
     local list = {}
     if not (b and b.enabled) then return list end
+    for _, d in ipairs(b.connected_devices) do
+        local copy = { connected = true }
+        for key, value in pairs(d) do copy[key] = value end
+        list[#list + 1] = copy
+    end
     for _, d in ipairs(b.paired_devices) do list[#list + 1] = d end
     table.sort(list, function(x, y)
         if x.connected ~= y.connected then return x.connected end

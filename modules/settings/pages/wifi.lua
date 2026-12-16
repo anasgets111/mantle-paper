@@ -20,6 +20,7 @@ end
 
 local function status(n)
     if not n then return "" end
+    if not n.wifi_present then return "" end
     if not n.wifi_enabled then return "Off" end
     local dev = wifi_device(n)
     if n.connecting_ssid then return "Joining " .. n.connecting_ssid .. "…" end
@@ -42,11 +43,12 @@ local function radio_rows()
             rows.label("Wi-Fi"),
         }, {
             rows.caption(net:map(status, "")),
-            c.toggle {
+            -- NetworkManager reports Wi-Fi enabled with no adapter at all: no switch to flip then.
+            util.with(c.toggle {
                 id = "settings.wifi.power",
                 value = net:map(function(n) return n.wifi_enabled end, false),
                 on_toggle = function(on) net:set_wifi_enabled(on) end,
-            },
+            }, "visible", net:map(function(n) return n.wifi_present end, false)),
         }),
     }
 end
@@ -240,6 +242,7 @@ local SHOWN = 5
 local function network_list(rest)
     local shape = net:map(function(n)
         local dev = wifi_device(n)
+        if not n.wifi_present then return "absent" end
         if not (n.wifi_enabled and dev) then return "off" end
         return (n.connecting_ssid or "") .. "#" .. rows.key(dev.available_networks, { "ssid", "active", "saved", "secure", "band" })
     end, "")
@@ -248,9 +251,10 @@ local function network_list(rest)
         children = shape:map(function(key)
             local n = net:get()
             local dev = wifi_device(n)
-            if key == "off" or key == "" or not (n and dev) then
+            if key == "absent" or key == "off" or key == "" or not (n and dev) then
                 if rest then return {} end
-                return { rows.note(key == "off" and "Wi-Fi is off." or "No networks in range.") }
+                local note = key == "absent" and "No Wi-Fi adapter found." or key == "off" and "Wi-Fi is off."
+                return { rows.note(note or "No networks in range.") }
             end
             local named, first, others = {}, {}, {}
             for _, ap in ipairs(dev.available_networks) do

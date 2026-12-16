@@ -106,7 +106,7 @@ local function threshold_rows()
 end
 
 local function battery_rows()
-    local others = mantle.battery:map(function(b) return rows.key(b.peripherals, { "id", "name" }) end, "")
+    local others = mantle.battery:map(function(b) return rows.key(b.peripherals, { "id", "name", "icon", "percent", "level" }) end, "")
     return {
         rows.heading("Battery", {
             rows.caption(mantle.power:map(function(p)

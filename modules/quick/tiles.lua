@@ -148,7 +148,17 @@ end
 local function ask(id, v) turning:set(id .. "=" .. (v and "1" or "0")) end
 
 local network = mantle.network
-local wifi_on = network:map(function(n) return n.wifi_enabled and n.wifi_present end, false)
+-- NetworkManager keeps `wifi_enabled` (its own switch) true under a hardware kill switch, which only
+-- rfkill reports, so the tile reads both.
+local wifi_switched_off = mantle.radio:map(function(r)
+    for _, radio in ipairs(r.radios) do
+        if radio.kind == "wlan" then return radio.hard_blocked end
+    end
+    return false
+end, false)
+local wifi_on = computed({ network, wifi_switched_off }, function(n, hard)
+    return n ~= nil and n.wifi_enabled and n.wifi_present and not hard
+end, false)
 local bt_on = mantle.bluetooth:map(function(b) return b.enabled end, false)
 local dnd_on = mantle.notifications:map(function(n) return n.dnd end, false)
 local airplane_on = mantle.radio:map(function(r)
@@ -185,8 +195,9 @@ return {
                 id = "wifi", label = "Wi-Fi", seed = 41, tilt = -0.6, details = "wifi",
                 icon = wifi_on:map(function(v) return v and G.wifi or G.wifi_off end),
                 on = wifi_on,
-                status = pending("wifi", wifi_on, network:map(function(n)
-                    if not n.wifi_enabled then return "" end
+                status = pending("wifi", wifi_on, computed({ network, wifi_switched_off }, function(n, hard)
+                    if hard then return "Blocked by switch" end
+                    if not (n and n.wifi_enabled) then return "" end
                     if n.connecting_ssid then return "Joining " .. n.connecting_ssid .. "…" end
                     return n.ssid and n.ssid ~= "Ethernet" and n.ssid or "No network"
                 end, "")),
@@ -205,7 +216,8 @@ return {
                 status = pending("bluetooth", bt_on, mantle.bluetooth:map(function(b)
                     if not b.enabled then return "" end
                     local n = #b.connected_devices
-                    if n == 1 then return b.connected_devices[1].name or "1 device" end
+                    local name = n == 1 and b.connected_devices[1].name or ""
+                    if n == 1 then return name ~= "" and name or "1 device" end
                     return n > 0 and n .. " devices" or "On"
                 end, "")),
                 visible = mantle.bluetooth:map(function(b) return b.available end, false),
@@ -257,7 +269,10 @@ return {
             tile {
                 id = "night", label = "Night light", seed = 71, tilt = -0.5,
                 icon = G.night,
-                on = nightlight.store.enabled:map(function(v) return v == true end),
+                -- Switched on but with no hyprsunset to run, nothing is warm: the tile shows off.
+                on = computed({ nightlight.store.enabled, nightlight.installed }, function(v, installed)
+                    return v == true and installed ~= false
+                end, false),
                 status = nightlight.status,
                 visible = nightlight.supported,
                 -- Without hyprsunset the status says so; a click looks again, in case it was just installed.

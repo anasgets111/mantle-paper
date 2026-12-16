@@ -22,12 +22,7 @@ local BY_KEY = {}
 for _, s in ipairs(SENSORS) do BY_KEY[s.key] = s end
 
 -- A muted microphone stays in use but hears nothing: its sticker crosses out and fades to pencil.
-local mic_muted = mantle.audio:map(function(a)
-    for _, src in ipairs(a.sources or {}) do
-        if src.active then return src.muted end
-    end
-    return false
-end, false)
+local mic_muted = require("modules.quick.privacy").mic_muted
 
 local function muted(s)
     return s.key == "mic" and mic_muted or false

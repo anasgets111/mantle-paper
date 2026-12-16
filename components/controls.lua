@@ -408,7 +408,8 @@ function M.checkbox_row(o)
 end
 
 -- Slider: a pencil line with highlighter over the value and a red paper thumb.
--- o = { id, value = 0..1 signal|plain, on_change = fn(v, phase), width?, icon?, show_value? }
+-- o = { id, value = 0..1 signal|plain, on_change = fn(v, phase), width?, icon?, show_value?, max? }
+-- `max` is the percent a full bar reads (default 100): a sink's bar spans 0 to 150%.
 function M.slider(o)
     local W = o.width or theme.controls.slider_w
     local value = o.value
@@ -467,7 +468,7 @@ function M.slider(o)
         },
     }
     if o.show_value ~= false then
-        children[#children + 1] = body(util.lift(value, function(v) return math.floor((v or 0) * 100 + 0.5) .. "%" end), theme.font.md,
+        children[#children + 1] = body(util.lift(value, function(v) return math.floor((v or 0) * (o.max or 100) + 0.5) .. "%" end), theme.font.md,
             { align_v = "center", width = theme.controls.slider_value_w })
     end
     return row { spacing = theme.spacing.md, children = children }

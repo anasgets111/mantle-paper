@@ -50,10 +50,12 @@ local function source_of(audio)
     end
 end
 
-local mic_muted = mantle.audio:map(function(a)
+--- The default source is muted: the mic is held but hears nothing, so it is drawn crossed out.
+M.mic_muted = mantle.audio:map(function(a)
     local s = source_of(a)
     return s ~= nil and s.muted
 end, false)
+local mic_muted = M.mic_muted
 
 local function action(kind)
     if kind == "mic" then
@@ -84,7 +86,10 @@ function M.build(list, width, tips, flagged)
             height = ROW_H,
             spacing = theme.spacing.md,
             children = {
-                icons.doodle(sensor.icon, theme.icon.control, theme.RED),
+                icons.doodle(
+                    sensor.kind == "mic" and util.choose(mic_muted, G.mic_off, sensor.icon) or sensor.icon,
+                    theme.icon.control,
+                    sensor.kind == "mic" and util.choose(mic_muted, theme.INK_SOFT, theme.RED) or theme.RED),
                 tips.wrap(k.body(sensor.apps, theme.font.label, { width = "fill", elide = "end", align_v = "center" }),
                     "quick.privacy." .. sensor.kind, sensor.apps),
                 action(sensor.kind),

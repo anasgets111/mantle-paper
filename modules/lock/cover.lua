@@ -49,7 +49,7 @@ local function status_line(source)
         spacing = theme.spacing.xs,
         visible = mantle.battery:map(function(b) return b.present end, false),
         children = {
-            icons.doodle(G.battery, theme.icon.md, theme.DEEP_BLUE),
+            icons.doodle(mantle.battery:map(require("modules.taskbar.status").battery_name, G.battery), theme.icon.md, theme.DEEP_BLUE),
             k.body(mantle.battery:map(function(b) return b.percent .. "%" end, ""), theme.font.md, {
                 foreground = theme.DEEP_BLUE, align_v = "center",
             }),

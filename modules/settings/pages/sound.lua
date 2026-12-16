@@ -19,18 +19,25 @@ local function active(a, kind)
     return util.find(a and a[kind], function(d) return d.active end)
 end
 
--- One wheel notch is 5%, as on the taskbar's volume icon; the slider tops out at 100%.
-local function nudge(volume, steps)
-    return math.max(0, math.min(100, math.floor((volume or 0) + steps * 5 + 0.5)))
+-- A sink goes to 150% (boost), as in quick settings; a source to 100%.
+local function ceiling(kind) return kind == "sinks" and 150 or 100 end
+
+-- One wheel notch is 5%, as on the taskbar's volume icon.
+local function nudge(volume, steps, max)
+    return math.max(0, math.min(max or 100, math.floor((volume or 0) + steps * 5 + 0.5)))
 end
 
 -- Volume and mute of whichever device is the default: one row that follows the radio choice.
-local function level_row(kind, icon)
+local function level_row(kind, icon, muted_icon)
     local function current() return active(audio:get(), kind) end
     return rows.line({
         tips.wrap(c.disc_button {
             id = "settings.sound.mute." .. kind,
-            icon = icon,
+            icon = audio:map(function(a)
+                local d = active(a, kind)
+                return d and d.muted and muted_icon or icon
+            end, icon),
+            seed = #icon,
             size = theme.control.slider,
             ink = theme.INK,
             tooltip = "Mute",
@@ -47,15 +54,16 @@ local function level_row(kind, icon)
             width = theme.settings.sound_level_w,
             value = audio:map(function(a)
                 local d = active(a, kind)
-                return d and math.min(1, (d.volume or 0) / 100) or 0
+                return d and math.min(1, (d.volume or 0) / ceiling(kind)) or 0
             end, 0),
+            max = ceiling(kind),
             on_change = function(v)
                 local d = current()
-                if d then audio:set_volume(d.id, math.floor(v * 100 + 0.5)) end
+                if d then audio:set_volume(d.id, math.floor(v * ceiling(kind) + 0.5)) end
             end,
             on_wheel = function(_, steps)
                 local d = current()
-                if d then audio:set_volume(d.id, nudge(d.volume, steps)) end
+                if d then audio:set_volume(d.id, nudge(d.volume, steps, ceiling(kind))) end
             end,
         },
     }, {
@@ -235,12 +243,12 @@ return {
             rows.pane(tab, 1, {
                 rows.heading("Output"),
                 device_row("sinks", "Play sound through", function(id) audio:set_default_sink(id) end, "No output devices."),
-                level_row("sinks", "volume-high"),
+                level_row("sinks", "volume-high", "volume-muted"),
             }),
             rows.pane(tab, 2, {
                 rows.heading("Input"),
                 device_row("sources", "Record from", function(id) audio:set_default_source(id) end, "No microphones."),
-                level_row("sources", "mic"),
+                level_row("sources", "mic", "mic-off"),
             }),
             rows.pane(tab, 3, { rows.heading("Applications"), app_rows() }),
             rows.pane(tab, 4, { rows.heading("Sound cards"), card_list() }),

@@ -2,6 +2,7 @@
 -- (the notification centre), and the show-desktop strip at the edge.
 local theme = require("theme")
 local k = require("lib.paper")
+local util = require("lib.util")
 local quick = require("modules.quick")
 local notifications = require("modules.notifications")
 local icons = require("modules.taskbar.icons")
@@ -67,7 +68,7 @@ local function status_text()
         parts[1] = "Wi-Fi: " .. (n.ssid or "?") .. (strength and (" (" .. strength .. "%)") or "")
     end
     local b = mantle.bluetooth:get()
-    parts[#parts + 1] = (b and b.enabled) and "Bluetooth on" or "Bluetooth off"
+    if b and b.available then parts[#parts + 1] = b.enabled and "Bluetooth on" or "Bluetooth off" end
     local s = default_sink(mantle.audio:get())
     if s then parts[#parts + 1] = s.muted and "Muted" or ("Volume " .. math.floor((s.volume or 0) + 0.5) .. "%") end
     local bat = mantle.battery:get()
@@ -141,7 +142,9 @@ function M.icons(output)
         tip = status_text,
         children = {
             icons.status_glyph(mantle.network:map(M.wifi_name, "wifi-off")),
-            icons.status_glyph(mantle.bluetooth:map(M.bluetooth_name, "bluetooth-off")),
+            -- No adapter, no glyph: a crossed-out one would say Bluetooth could be turned on.
+            util.with(icons.status_glyph(mantle.bluetooth:map(M.bluetooth_name, "bluetooth-off")), "visible",
+                mantle.bluetooth:map(function(b) return b.available end, false)),
             -- Wheel over the speaker: the default sink, 5 % a notch, as in quick settings.
             rect {
                 align_v = "center",
