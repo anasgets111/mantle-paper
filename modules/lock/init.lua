@@ -6,7 +6,7 @@
 local util = require("lib.util")
 local cover = require("modules.lock.cover")
 local polkit = require("modules.lock.polkit")
-local dim_panel = require("modules.lock.idle_run")
+local dim = require("modules.lock.idle_run")
 local idle_page = require("modules.lock.idle_page")
 
 -- Keep the lock up while the cover fades out after a correct password.
@@ -15,7 +15,9 @@ mantle.lock:set_unlock_animation(260)
 -- Declared, not open: nothing maps until `mantle.lock:lock()`, then one surface per output.
 local lock_screen = lock {
     id = "paper-lock",
-    child = function(output) return cover(output) end,
+    child = function(output)
+        return rect { width = "fill", height = "fill", children = { cover(output), dim.shade() } }
+    end,
 }
 
 local preview = state("lock.preview", false)
@@ -48,4 +50,4 @@ local preview_panel = panel {
     end),
 }
 
-return { surfaces = { lock_screen, polkit, preview_panel, dim_panel, idle_page.surface } }
+return { surfaces = { lock_screen, polkit, preview_panel, dim.panel, idle_page.surface } }

@@ -1,7 +1,7 @@
 -- Runs the idle stages: one idle threshold, then the clock tick walks the plan, arms the first
 -- stage not yet done, and fires it after its delay. Ported from
 -- ~/.config/mantle/modules/global/idle.lua. With "Automatic actions" off the tick does nothing.
--- Returns the dim overlay panel.
+-- Returns { panel = the dim overlay, shade = the same shade for the lock screen }.
 local util = require("lib.util")
 local compositor = require("lib.compositor")
 local idle = require("modules.lock.idle")
@@ -74,8 +74,21 @@ mantle.clock:on_change(function(clock)
 end)
 
 -- Dimming is a shade over every output rather than the backlight, so it works on an external
--- monitor too. It takes no input: the next keystroke or move resumes and lifts it.
-return panel {
+-- monitor too. It takes no input: the next keystroke or move resumes and lifts it. The lock screen
+-- sits above every layer, so it draws its own copy: the dim shows whether lock comes first or not.
+local function shade()
+    return rect {
+        width = "fill",
+        height = "fill",
+        background = "#000000",
+        -- Decoration only: clicks reach the password field under it.
+        hittable = false,
+        opacity = util.choose(idle.dimmed, 0.55, 0),
+        animate = { opacity = { duration = 600, easing = "out_cubic", from = 0 } },
+    }
+end
+
+local dim_panel = panel {
     id = "paper-idle-dim",
     namespace = "paper-idle-dim",
     layer = "overlay",
@@ -84,11 +97,7 @@ return panel {
     width = "fill",
     height = "fill",
     visible = util.linger(idle.dimmed, 600),
-    child = rect {
-        width = "fill",
-        height = "fill",
-        background = "#000000",
-        opacity = util.choose(idle.dimmed, 0.55, 0),
-        animate = { opacity = { duration = 600, easing = "out_cubic", from = 0 } },
-    },
+    child = shade(),
 }
+
+return { panel = dim_panel, shade = shade }
