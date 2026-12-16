@@ -1,27 +1,20 @@
--- Quick settings' Wi-Fi and Bluetooth lists, opened by the chevron on their tiles: networks in
--- range (a click joins; a key is asked on modules/prompts.lua's note) and paired devices (a click
--- connects or disconnects). The last line opens that settings page for the rest.
+-- Quick settings' Wi-Fi and Bluetooth lines, on their detail pages: networks in range (a click
+-- joins; a key is asked on modules/prompts.lua's note) and paired devices (a click connects or
+-- disconnects).
 local theme = require("theme")
 local k = require("lib.paper")
 local icons = require("components.icons")
 local devices = require("modules.quick.devices")
-local settings = require("modules.settings")
 
 local M = {}
 
 local net, bt = mantle.network, mantle.bluetooth
-local PAD = theme.quick.device_pad
--- Past this many the list would push the tiles off a short screen; the rest are a click away.
-local MAX_LINES = 6
-
-local chooser = state("quick.chooser", "")
-chooser:on_change(function(kind) if kind == "wifi" then net:scan() end end)
 
 local function named_networks(n)
     local dev = n and n.wifi_enabled and n.wifi_devices[1]
     local list = {}
     for _, ap in ipairs(dev and dev.available_networks or {}) do
-        if ap.ssid ~= "" and #list < MAX_LINES then list[#list + 1] = ap end
+        if ap.ssid ~= "" then list[#list + 1] = ap end
     end
     return list
 end
@@ -37,16 +30,16 @@ local function paired(b)
         if x.connected ~= y.connected then return x.connected end
         return bt_name(x):lower() < bt_name(y):lower()
     end)
-    for i = #list, MAX_LINES + 1, -1 do list[i] = nil end
     return list
 end
 
---- What the open list shows, as a key: the sheet is rebuilt when it changes, not on every push.
+--- What a page shows, as a key: the page is rebuilt when it changes, not on every push.
 function M.key(kind, n, b)
     local parts = { kind }
     if kind == "wifi" then
         for _, ap in ipairs(named_networks(n)) do
             parts[#parts + 1] = ap.ssid .. (ap.active and "*" or "") .. (ap.secure and "!" or "")
+                .. math.floor((ap.strength + 12) / 25)
         end
         parts[#parts + 1] = n and n.connecting_ssid or ""
     else
@@ -61,16 +54,6 @@ local function caption(text)
     return k.body(text, theme.font.caption, { foreground = theme.INK_SOFT, align_v = "center" })
 end
 
-local function settings_line(key, label, width, index, tips, close)
-    return devices.line {
-        slot = "quick.net.settings." .. key, label = label, width = width, index = index, tips = tips,
-        on_click = function()
-            close()
-            settings.open(key)
-        end,
-    }
-end
-
 -- "joining…" while it joins, a lock when it needs a key, then its signal.
 local function wifi_trail(ap, joining)
     local list = {}
@@ -80,7 +63,8 @@ local function wifi_trail(ap, joining)
     return list
 end
 
-local function wifi_lines(width, tips, close)
+--- Networks in range, `width` wide; `close` shuts the sheet before a key prompt covers it.
+function M.wifi_lines(width, tips, close)
     local n = net:get()
     local lines = {}
     for i, ap in ipairs(named_networks(n)) do
@@ -97,17 +81,12 @@ local function wifi_lines(width, tips, close)
             end,
         }
     end
-    if #lines == 0 then lines[1] = devices.line {
-        slot = "quick.net.wifi.none", label = "No networks in range", width = width, index = 1, tips = tips,
-        on_click = function() net:scan() end,
-    } end
-    lines[#lines + 1] = settings_line("wifi", "All networks…", width, #lines + 1, tips, close)
     return lines
 end
 
 local BUSY = { pairing = "pairing…", connecting = "connecting…", disconnecting = "disconnecting…" }
 
-local function bluetooth_lines(width, tips, close)
+function M.bluetooth_lines(width, tips)
     local lines = {}
     for i, d in ipairs(paired(bt:get())) do
         lines[i] = devices.line {
@@ -120,16 +99,7 @@ local function bluetooth_lines(width, tips, close)
             end,
         }
     end
-    lines[#lines + 1] = settings_line("bluetooth", #lines == 0 and "Pair a device…" or "Pair another device…",
-        width, #lines + 1, tips, close)
     return lines
-end
-
---- The sheet for `kind` ("wifi" or "bluetooth"), `width` wide, and its height.
-function M.build(kind, width, tips, close)
-    local inner = width - PAD * 2
-    local lines = kind == "wifi" and wifi_lines(inner, tips, close) or bluetooth_lines(inner, tips, close)
-    return devices.sheet(lines, width, kind == "wifi" and 941 or 947), devices.height(#lines)
 end
 
 return M

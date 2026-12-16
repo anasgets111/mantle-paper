@@ -1,6 +1,6 @@
--- Quick settings' choosers: a card-stock list that opens under a row or the tiles, one line per
--- choice, the current one ticked in blue. The audio lists live here; modules/quick/networks.lua
--- builds Wi-Fi and Bluetooth ones from the same line and sheet.
+-- Quick settings' lists: a card-stock sheet on a detail page, one line per choice, the current one
+-- ticked in blue. The audio lines live here; modules/quick/networks.lua and modules/quick/pages.lua
+-- build the others from the same line and sheet.
 local theme = require("theme")
 local k = require("lib.paper")
 local util = require("lib.util")
@@ -86,15 +86,15 @@ end
 
 local SET_DEFAULT = { sinks = "set_default_sink", sources = "set_default_source" }
 
---- The list of `kind` ("sinks" or "sources") from `audio`, `width` wide. A click makes that device
+--- The lines for `kind` ("sinks" or "sources") from `audio`, `width` wide. A click makes that device
 --- the default. `tips` wraps the names, which elide.
-function M.build(kind, audio, width, tips)
+function M.audio_lines(kind, audio, width, tips)
     local lines = {}
     for i, device in ipairs(audio and audio[kind] or {}) do
         lines[i] = M.line {
             slot = "quick.device." .. kind .. "." .. device.id,
             label = device.name,
-            width = width - PAD * 2,
+            width = width,
             index = i,
             tips = tips,
             ticked = mantle.audio:map(function(a)
@@ -106,7 +106,7 @@ function M.build(kind, audio, width, tips)
             on_click = function() mantle.audio[SET_DEFAULT[kind]](mantle.audio, device.id) end,
         }
     end
-    return M.sheet(lines, width, kind == "sinks" and 931 or 937)
+    return lines
 end
 
 return M

@@ -9,45 +9,108 @@ local icons = require("components.icons")
 local idle = require("modules.lock.idle")
 local scheme = require("lib.scheme")
 local nightlight = require("modules.nightlight")
+local pages = require("modules.quick.pages")
+local recording = require("modules.recorder.service").recording
 
 local TW, TH = theme.quick.tile_w, theme.quick.tile_h
--- Which list is open under the sheet: "" or "sinks", "sources", "wifi", "bluetooth".
-local chooser = state("quick.chooser", "")
+local TOGGLE_W = theme.quick.tile_toggle_w
+local page = pages.page
+-- The radio a click just asked for, as "wifi=1": its tile reads "Turning on…" until the radio
+-- catches up.
+local turning = state("quick.turning", "")
 
--- The chevron that opens a tile's list (`kind`); shown while the tile is on.
-local function chevron(kind, on, ink, label)
+local function focus_loop(keyed, w, seed)
     return rect {
-        width = theme.control.chip,
-        height = "fill",
-        visible = on,
-        cursor = "pointer",
-        accessible_name = label .. " list",
-        on_click = function() chooser:set(chooser:get() == kind and "" or kind) end,
-        children = {
-            rect {
-                align_h = "center",
-                align_v = "center",
-                children = { icons.doodle(chooser:map(function(v) return v == kind and "chevron-up" or "chevron-down" end), theme.icon.md, ink) },
-            },
-        },
+        opacity = util.choose(keyed, 1, 0),
+        -- It covers the tile; clicks pass through to the zones under it.
+        hittable = false,
+        translate = { x = -4, y = -4 },
+        children = { controls.pencil_loop(w + theme.quick.tile_loop_inset, TH + theme.quick.tile_loop_inset, seed) },
     }
 end
 
+-- o = { id, label, seed, tilt, icon, on, status, visible?, on_click?, details? }. With both
+-- `on_click` and `details` the tile splits: the icon toggles, the rest opens the `details` page,
+-- so a stray click on the label never turns a radio off. With one of them, the whole tile does it.
 local function tile(o)
     local hovered = hover("quick.tile." .. o.id)
     local keyed = focus_visible("quick.tile." .. o.id)
     local on = o.on
-    local ink = on:map(function(v) return v and theme.DEEP_BLUE or theme.INK end)
+    local ink = util.choose(on, theme.DEEP_BLUE, theme.INK)
+    -- An off tile shows its name alone: the plain stock already says off.
+    local status = o.status:map(function(v) return v ~= "Off" and v or "" end)
+    local open = o.details and function() page:set(o.details) end
+    local split = open and o.on_click
+    local icon = icons.doodle(o.icon, theme.icon.badge, ink)
+    local text = {
+        column {
+            width = "fill",
+            align_v = "center",
+            spacing = -theme.spacing.hairline,
+            children = {
+                -- 150 px of text, 110 on a split tile: "Do not disturb" and "Bluetooth" fit only a size
+                -- down. Titles are ours, so a length rule keeps every built-in one whole.
+                k.hand(o.label, (#o.label > 12 or split) and theme.font.control or theme.font.button,
+                    { font_weight = theme.BOLD, foreground = ink, elide = "end", width = "fill" }),
+                k.body(status, theme.font.caption,
+                    { foreground = ink, elide = "end", width = "fill", visible = status:map(function(v) return v ~= "" end) }),
+            },
+        },
+    }
+    if open then text[2] = icons.doodle("chevron-right", theme.icon.md, ink) end
+    local face
+    if split then
+        local toggle_keyed = focus_visible("quick.tile." .. o.id .. ".toggle")
+        face = row {
+            width = "fill",
+            height = "fill",
+            children = {
+                rect {
+                    width = TOGGLE_W,
+                    height = "fill",
+                    cursor = "pointer",
+                    focus_visible = toggle_keyed,
+                    focus_ring = false,
+                    accessible_name = o.label .. " on or off",
+                    on_click = o.on_click,
+                    children = { rect { align_h = "center", align_v = "center", children = { icon } }, focus_loop(toggle_keyed, TOGGLE_W, o.seed + 1) },
+                },
+                rect { height = "fill", padding = { top = theme.spacing.md, bottom = theme.spacing.md },
+                    children = { controls.divider(TH - 2 * theme.spacing.md, true, o.seed) } },
+                row {
+                    width = "fill",
+                    height = "fill",
+                    spacing = theme.spacing.inset,
+                    padding = { left = theme.spacing.snug, right = theme.spacing.snug },
+                    cursor = "pointer",
+                    focus_visible = keyed,
+                    focus_ring = false,
+                    accessible_name = o.label .. " details",
+                    on_click = open,
+                    children = text,
+                },
+            },
+        }
+    else
+        table.insert(text, 1, icon)
+        face = row {
+            width = "fill",
+            height = "fill",
+            spacing = theme.spacing.inset,
+            padding = { left = theme.spacing.roomy, right = theme.spacing.snug },
+            children = text,
+        }
+    end
     return rect {
         width = TW,
         height = TH,
         visible = o.visible,
         hover = hovered,
-        focus_visible = keyed,
+        focus_visible = not split and keyed or nil,
         focus_ring = false,
         accessible_name = o.label,
         cursor = "pointer",
-        on_click = o.on_click,
+        on_click = not split and (o.on_click or open) or nil,
         rotate = hovered:map(function(v) return v and -1.5 or o.tilt end),
         translate = hovered:map(function(v) return { y = v and -3 or 0 } end),
         animate = {
@@ -66,41 +129,23 @@ local function tile(o)
                     return k.paper_fx { rim = 0, hatch = v and 1 or 0, hatch_color = theme.HATCH_FAINT, hatch_spacing = theme.paper.hatch_broad }
                 end),
             },
-            row {
-                width = "fill",
-                height = "fill",
-                spacing = theme.spacing.inset,
-                padding = { left = theme.spacing.roomy, right = theme.spacing.snug },
-                children = {
-                    -- Drawn straight on the stock: raised discs are kept for standalone actions.
-                    icons.doodle(o.icon, theme.icon.badge, on:map(function(v) return v and theme.DEEP_BLUE or theme.INK end)),
-                    column {
-                        width = "fill",
-                        align_v = "center",
-                        spacing = -theme.spacing.hairline,
-                        children = {
-                            -- 150 px of text: "Do not disturb" fits only a size down. Titles are
-                            -- ours, so a length rule keeps every built-in one whole.
-                            k.hand(o.label, #o.label > 12 and theme.font.control or theme.font.button,
-                                { font_weight = theme.BOLD, foreground = ink, elide = "end", width = "fill" }),
-                            k.body(o.status, theme.font.caption, { foreground = ink, elide = "end", width = "fill" }),
-                        },
-                    },
-                    -- `nil` ends the list early on the tiles without a chevron.
-                    o.chooser and chevron(o.chooser, on, ink, o.label) or nil,
-                },
-            },
-            -- Keyboard focus: a blue pencil loop instead of the engine's ring.
-            rect {
-                opacity = util.choose(keyed, 1, 0),
-                -- It covers the tile, chevron included; clicks pass through to them.
-                hittable = false,
-                translate = { x = -4, y = -4 },
-                children = { controls.pencil_loop(TW + theme.quick.tile_loop_inset, TH + theme.quick.tile_loop_inset, o.seed) },
-            },
+            face,
+            -- Keyboard focus: a blue pencil loop instead of the engine's ring. A split tile rings each zone.
+            not split and focus_loop(keyed, TW, o.seed) or nil,
         },
     }
 end
+
+-- `status` until the radio reaches the state a click asked for.
+local function pending(id, on, status)
+    return computed({ turning, on, status }, function(t, v, text)
+        local want = t:match("^" .. id .. "=(%d)$")
+        if want and (want == "1") ~= v then return want == "1" and "Turning on…" or "Turning off…" end
+        return text
+    end, "")
+end
+
+local function ask(id, v) turning:set(id .. "=" .. (v and "1" or "0")) end
 
 local network = mantle.network
 local wifi_on = network:map(function(n) return n.wifi_enabled and n.wifi_present end, false)
@@ -116,23 +161,9 @@ end, false)
 local dark_on = scheme.current:map(function(v) return v == "dark" end)
 local profile = mantle.power:map(function(p) return p.active_profile or "" end, "")
 
-local PROFILE_NAMES = { ["power-saver"] = "Power saver", balanced = "Balanced", performance = "Performance" }
-
-local function next_profile()
-    local p = mantle.power:get()
-    if not p then return end
-    local list = p.profiles or {}
-    for i, name in ipairs(list) do
-        if name == p.active_profile then
-            mantle.power:set_profile(list[i % #list + 1])
-            return
-        end
-    end
-    if list[1] then mantle.power:set_profile(list[1]) end
-end
 
 local count = computed({ network, mantle.bluetooth, mantle.power, mantle.radio, nightlight.supported }, function(n, b, p, r, night)
-    local c = 3 -- Do not disturb, Keep awake and Dark style always show.
+    local c = 4 -- Do not disturb, Keep awake, Dark style and Record always show.
     if night then c = c + 1 end
     if n and n.wifi_present then c = c + 1 end
     if b and b.available then c = c + 1 end
@@ -145,43 +176,51 @@ return {
     HEIGHT = TH,
     -- How many tiles show, so the sheet can be cut to fit.
     count = count,
-    build = function(tips)
+    -- Cleared when the sheet closes.
+    turning = turning,
+    -- `record` opens the recorder's card from its tile.
+    build = function(tips, record)
         local tiles = {
             tile {
-                id = "wifi", label = "Wi-Fi", seed = 41, tilt = -0.6, chooser = "wifi",
+                id = "wifi", label = "Wi-Fi", seed = 41, tilt = -0.6, details = "wifi",
                 icon = wifi_on:map(function(v) return v and G.wifi or G.wifi_off end),
                 on = wifi_on,
-                status = network:map(function(n)
-                    if not n.wifi_enabled then return "Off" end
-                    return n.ssid and n.ssid ~= "Ethernet" and n.ssid or "On \u{00B7} No network"
-                end, ""),
+                status = pending("wifi", wifi_on, network:map(function(n)
+                    if not n.wifi_enabled then return "" end
+                    if n.connecting_ssid then return "Joining " .. n.connecting_ssid .. "…" end
+                    return n.ssid and n.ssid ~= "Ethernet" and n.ssid or "No network"
+                end, "")),
                 visible = network:map(function(n) return n.wifi_present end, false),
                 on_click = function()
                     local n = network:get()
-                    if n then network:set_wifi_enabled(not n.wifi_enabled) end
+                    if not n then return end
+                    ask("wifi", not n.wifi_enabled)
+                    network:set_wifi_enabled(not n.wifi_enabled)
                 end,
             },
             tile {
-                id = "bluetooth", label = "Bluetooth", seed = 43, tilt = 0.6, chooser = "bluetooth",
+                id = "bluetooth", label = "Bluetooth", seed = 43, tilt = 0.6, details = "bluetooth",
                 icon = bt_on:map(function(v) return v and G.bluetooth or G.bluetooth_off end),
                 on = bt_on,
-                status = mantle.bluetooth:map(function(b)
-                    if not b.enabled then return "Off" end
+                status = pending("bluetooth", bt_on, mantle.bluetooth:map(function(b)
+                    if not b.enabled then return "" end
                     local n = #b.connected_devices
                     if n == 1 then return b.connected_devices[1].name or "1 device" end
                     return n > 0 and n .. " devices" or "On"
-                end, ""),
+                end, "")),
                 visible = mantle.bluetooth:map(function(b) return b.available end, false),
                 on_click = function()
                     local b = mantle.bluetooth:get()
-                    if b then mantle.bluetooth:set_enabled(not b.enabled) end
+                    if not b then return end
+                    ask("bluetooth", not b.enabled)
+                    mantle.bluetooth:set_enabled(not b.enabled)
                 end,
             },
             tile {
                 id = "dnd", label = "Do not disturb", seed = 47, tilt = 0,
                 icon = G.dnd,
                 on = dnd_on,
-                status = dnd_on:map(function(v) return v and "Sounds muted" or "Off" end),
+                status = dnd_on:map(function(v) return v and "Sounds muted" or "" end),
                 on_click = function() mantle.notifications:set_dnd(not dnd_on:get()) end,
             },
             tile {
@@ -189,9 +228,9 @@ return {
                 icon = profile:map(function(p) return G.profile[p] or G.profile.balanced end),
                 -- "Balanced" is the resting mode; the other two are a choice someone made.
                 on = profile:map(function(p) return p ~= "" and p ~= "balanced" end),
-                status = profile:map(function(p) return PROFILE_NAMES[p] or p end),
+                status = profile:map(function(p) return pages.PROFILE_NAMES[p] or p end),
                 visible = mantle.power:map(function(p) return p.profiles ~= nil and #p.profiles > 1 end, false),
-                on_click = next_profile,
+                details = "profile",
             },
             tile {
                 id = "airplane", label = "Airplane", seed = 59, tilt = 0.6,
@@ -226,6 +265,13 @@ return {
                     if not nightlight.installed:get() then return nightlight.recheck() end
                     nightlight.set_enabled(not nightlight.store.enabled:get())
                 end,
+            },
+            tile {
+                id = "record", label = "Record screen", seed = 73, tilt = 0.5,
+                icon = "video",
+                on = recording,
+                status = recording:map(function(v) return v and "Recording" or "" end),
+                on_click = record,
             },
         }
         -- The network name can be cut short on the tile.

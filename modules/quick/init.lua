@@ -11,8 +11,7 @@ local controls = require("components.controls")
 local ui_state = require("lib.ui_state")
 local tiles = require("modules.quick.tiles")
 local privacy = require("modules.quick.privacy")
-local devices = require("modules.quick.devices")
-local networks = require("modules.quick.networks")
+local pages = require("modules.quick.pages")
 local G = require("modules.quick.glyphs")
 local tooltip = require("components.tooltip")
 local recorder = require("modules.recorder")
@@ -31,8 +30,7 @@ M.is_open = open
 local anchor = state("quick.anchor", { x = 0, y = 0, width = 1, height = 1 })
 -- The section the opener asked for; "" for none.
 local section = state("quick.section", "")
--- The device list open under its row: "sinks", "sources" or "" for none.
-local chooser = state("quick.chooser", "")
+local page = pages.page
 
 function M.open(r, wanted, output)
     if open:get() then
@@ -50,6 +48,8 @@ end
 local function close() open:set(false) end
 
 local tips = tooltip.new { id = "paper-quick-tip", parent = "paper-quick", side = "top" }
+-- A page swaps out the node a tooltip was showing for, so its leave never comes.
+page:on_change(function() tips.hide() end)
 
 local function default_of(audio, kind)
     for _, device in ipairs(audio and audio[kind] or {}) do
@@ -113,8 +113,11 @@ local header = row {
         k.body(mantle.battery:map(battery_line, ""), theme.font.control, { align_v = "center", width = "fill" }),
         action_disc("settings", G.settings, "Settings", function() ui_state.toggle_modal("settings") end),
         action_disc("lock", G.lock, "Lock", function() mantle.lock:lock() end),
-        action_disc("record", "video", "Record screen", function() recorder.open(anchor:get()) end),
-        action_disc("power", G.power, "Power", function() ui_state.toggle_modal("startmenu") end),
+        -- Opens the Power page in place, so the disc keeps the sheet open.
+        tips.wrap(controls.disc_button {
+            id = "quick.power", icon = G.power, size = theme.control.button, tooltip = "Power",
+            on_click = function() page:set(page:get() == "power" and "" or "power") end,
+        }, "paper.disc.quick.power", "Power"),
     },
 }
 
@@ -126,22 +129,48 @@ end
 
 local SLIDER_W = theme.quick.slider_w
 
--- The chevron that opens `kind`'s device list under its row, GNOME-style.
-local function chooser_disc(kind, tip)
-    local id = "quick.chooser." .. kind
-    return tips.wrap(controls.disc_button {
-        id = id,
-        seed = kind == "sinks" and 63 or 67,
-        size = theme.control.chip,
-        tooltip = tip,
-        icon = chooser:map(function(v) return v == kind and "chevron-up" or "chevron-down" end),
-        on_click = function() chooser:set(chooser:get() == kind and "" or kind) end,
-    }, "paper.disc." .. id, tip)
+-- The device under a slider, named in blue: a click opens its page to pick another.
+local function device_link(kind)
+    local hovered = hover("quick.device_link." .. kind)
+    local name = mantle.audio:map(function(a)
+        local d = default_of(a, kind)
+        return d and d.name or ""
+    end, "")
+    return rect {
+        height = theme.quick.device_link_h,
+        padding = { left = theme.control.option + theme.spacing.md },
+        hover = hovered,
+        cursor = "pointer",
+        accessible_name = kind == "sinks" and "Output device" or "Input device",
+        on_click = function() page:set(kind) end,
+        children = {
+            rect {
+                width = "fill",
+                height = "60%",
+                align_v = "end",
+                background = theme.HIGHLIGHT,
+                blend = "multiply",
+                opacity = util.choose(hovered, 1, 0),
+                animate = { opacity = { duration = 140 } },
+            },
+            row {
+                spacing = theme.spacing.xs,
+                children = {
+                    k.body(name, theme.font.caption, { foreground = theme.DEEP_BLUE, elide = "end", max_width = SLIDER_W, align_v = "center" }),
+                    icons.doodle("chevron-right", theme.icon.sm, theme.DEEP_BLUE),
+                },
+            },
+        },
+    }
 end
 
--- Only worth a chevron when there is a choice to make.
-local function with_choice(node, kind)
-    return util.with(node, "visible", mantle.audio:map(function(a) return #(a[kind] or {}) > 1 end, false))
+-- A slider row with its device named under it.
+local function with_device(slider_row, kind)
+    return column {
+        width = "fill",
+        visible = slider_row.visible,
+        children = { slider_row, device_link(kind) },
+    }
 end
 
 local volume = row {
@@ -186,7 +215,6 @@ local volume = row {
             local s = sink_of(a)
             return s and s.muted and "muted" or string.format("%d%%", math.floor((s and s.volume or 0) + 0.5))
         end, "")),
-        with_choice(chooser_disc("sinks", "Output device"), "sinks"),
     },
 }
 
@@ -233,7 +261,6 @@ local mic = row {
             local s = source_of(a)
             return s and s.muted and "muted" or string.format("%d%%", math.floor((s and s.volume or 0) + 0.5))
         end, "")),
-        with_choice(chooser_disc("sources", "Input device"), "sources"),
     },
 }
 
@@ -253,7 +280,6 @@ local brightness = row {
             on_wheel = nudge_brightness,
         },
         percent_label(mantle.brightness:map(function(b) return b.percent .. "%" end, "")),
-        rect { width = theme.quick.brightness_step_w },
     },
 }
 
@@ -264,44 +290,41 @@ local has_brightness = mantle.brightness:map(function(b) return b ~= nil end, fa
 -- The torn edge is cut for a fixed size, so the sheet is rebuilt when a tile or slider comes or goes.
 local flagged = section:map(function(s) return s == "privacy" end)
 
--- The open device list's kind and devices, as a key: the sheet is rebuilt only when it opens,
--- closes, or its devices come or go, not on every volume push.
-local listed = computed({ chooser, mantle.audio, mantle.network, mantle.bluetooth }, function(kind, a, n, b)
-    if kind == "wifi" or kind == "bluetooth" then return networks.key(kind, n, b) end
-    if kind == "" or not a then return "" end
-    local parts = { kind }
-    for _, d in ipairs(a[kind] or {}) do parts[#parts + 1] = d.id .. "=" .. d.name end
-    return table.concat(parts, "\n")
-end, "")
+local function record() close(); recorder.open(anchor:get()) end
 
-local function build_sheet(count, lit, in_use, mic_shown, key, output)
+local function build_sheet(count, lit, in_use, mic_shown, output)
     local rows = (count + 1) // 2
     local strip = privacy.height(#in_use)
-    local kind = key:match("^[^\n]*")
-    local list, list_h = nil, 0
-    if kind == "wifi" or kind == "bluetooth" then
-        list, list_h = networks.build(kind, W - 2 * PAD, tips, close)
-        list_h = list_h + GAP
-    elseif kind ~= "" then
-        list = devices.build(kind, mantle.audio:get(), W - 2 * PAD, tips)
-        list_h = devices.height(#(mantle.audio:get()[kind] or {})) + GAP
-    end
-    local slider_row = theme.control.option + GAP
-    local height = 2 * PAD + theme.control.button + GAP + theme.controls.divider_thickness + GAP + slider_row
-        + (strip > 0 and strip + GAP or 0) + (mic_shown and slider_row or 0) + list_h + (lit and slider_row or 0)
-        + rows * tiles.HEIGHT + (rows - 1) * theme.spacing.snug
+    local audio_row = theme.control.option + theme.quick.device_link_h + GAP
+    local tiles_h = rows * tiles.HEIGHT + (rows - 1) * theme.spacing.snug
+    local main_h = audio_row + (mic_shown and audio_row or 0) + (lit and theme.control.option + GAP or 0) + tiles_h
+    -- Room for a page's heading, four lines and its settings link, on a sheet with few tiles.
+    local page_h = theme.quick.page_head_h + theme.quick.page_foot_h + 2 * GAP + 4 * theme.quick.device_row_h
+        + 2 * theme.quick.device_pad
+    local body_h = math.max(main_h, page_h)
+    local height = 2 * PAD + theme.control.button + GAP + theme.controls.divider_thickness + GAP
+        + (strip > 0 and strip + GAP or 0) + body_h
     local max_height = math.max(1, ui_state.screen_height(output) - ui_state.BAR_H - ui_state.BAR_HEADROOM
         - 2 * (POPUP_PAD + theme.paper.card_pad))
+    local main = column {
+        width = "fill",
+        spacing = GAP,
+        children = {
+            with_device(volume, "sinks"),
+            with_device(mic, "sources"),
+            brightness,
+            row { width = "fill", wrap = true, spacing = theme.spacing.sm, line_spacing = theme.spacing.snug, children = tiles.build(tips, record) },
+        },
+    }
+    local detail = pages.view(W - 2 * PAD, body_h, tips, close)
     local body = { header }
     if #in_use > 0 then body[#body + 1] = privacy.build(in_use, W - 2 * PAD, tips, flagged) end
     body[#body + 1] = controls.divider(W - 2 * PAD, false, 7)
-    body[#body + 1] = volume
-    if kind == "sinks" then body[#body + 1] = list end
-    body[#body + 1] = mic
-    if kind == "sources" then body[#body + 1] = list end
-    body[#body + 1] = brightness
-    body[#body + 1] = row { width = "fill", wrap = true, spacing = theme.spacing.sm, line_spacing = theme.spacing.snug, children = tiles.build(tips) }
-    if kind == "wifi" or kind == "bluetooth" then body[#body + 1] = list end
+    body[#body + 1] = rect {
+        width = "fill",
+        height = body_h,
+        children = page:map(function(p) return { p == "" and main or detail } end),
+    }
     return k.card {
         width = W,
         height = math.min(height, max_height),
@@ -320,7 +343,7 @@ local function build_sheet(count, lit, in_use, mic_shown, key, output)
     }
 end
 
-local sheet = computed({ tiles.count, has_brightness, privacy.in_use, has_source, listed, anchor_output }, build_sheet)
+local sheet = computed({ tiles.count, has_brightness, privacy.in_use, has_source, anchor_output }, build_sheet)
 
 M.surfaces = {
     popup {
@@ -333,8 +356,11 @@ M.surfaces = {
         offset = { y = -theme.spacing.xs },
         constraint_adjustment = { "slide_x", "flip_y" },
         grab = true,
-        on_escape = close,
-        reset_on_close = { section, chooser, sheet_scroll },
+        -- Escape leaves a page first, then the sheet.
+        on_escape = function()
+            if page:get() ~= "" then page:set("") else close() end
+        end,
+        reset_on_close = { section, sheet_scroll, tiles.turning, table.unpack(pages.reset) },
         on_dismiss = close,
         child = rect {
             padding = POPUP_PAD,

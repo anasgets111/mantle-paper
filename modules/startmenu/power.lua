@@ -37,6 +37,8 @@ local ACTIONS = {
         run = function() process.detach("systemctl", { "poweroff" }) end },
 }
 for _, a in ipairs(ACTIONS) do ACTIONS[a.key] = a end
+-- Quick settings' Power page lists the same actions.
+M.ACTIONS = ACTIONS
 
 -- The armed key, or "" once its deadline has passed.
 local function armed_now()

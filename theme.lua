@@ -531,14 +531,17 @@ theme.previews = {
 }
 
 theme.quick = {
-    brightness_step_w = s(30),
     device_highlight_inset = s(4),
+    device_link_h = s(24),
     device_loop_inset = s(5),
     device_mark = s(20),
     device_pad = s(8),
     device_row_h = s(38),
     gap = s(18),
     pad = s(28),
+    page_foot_h = s(36),
+    page_head_h = s(44),
+    page_note_h = s(26),
     percent_w = s(50),
     popup_pad = s(18),
     privacy_head_h = s(38),
@@ -550,6 +553,7 @@ theme.quick = {
     tape_w = s(96),
     tile_w = s(218), tile_h = s(78),
     tile_loop_inset = s(8),
+    tile_toggle_w = s(56),
     width = s(500),
 }
 
