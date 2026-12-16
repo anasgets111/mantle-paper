@@ -1,5 +1,6 @@
--- Wi-Fi page: radio power, wired link, visible networks (join, disconnect, forget), a hidden
--- network, and VPN profiles. Keys and VPN secrets are asked on modules/prompts.lua's note.
+-- Wi-Fi page: radio power, the joined network's details and saved settings, wired link, visible
+-- networks (join, disconnect, forget), a hidden network, and VPN profiles. Keys and VPN secrets
+-- are asked on modules/prompts.lua's note.
 local theme = require("theme")
 local c = require("components.controls")
 local rows = require("modules.settings.rows")
@@ -46,6 +47,107 @@ local function radio_rows()
                 on_toggle = function(on) net:set_wifi_enabled(on) end,
             },
         }),
+    }
+end
+
+local profiles = mantle.network_profiles
+
+-- The saved profile behind the joined network, or nil.
+local function current_profile(n, p)
+    local dev = wifi_device(n)
+    if not (dev and dev.ssid and p) then return nil end
+    for _, pr in ipairs(p.profiles) do
+        if pr.kind == "wifi" and pr.active and pr.ssid == dev.ssid then return pr end
+    end
+    return nil
+end
+
+-- "1.1.1.1, 2606:4700::1111" into IPv4 and IPv6 lists; a colon marks IPv6.
+local function split_dns(text)
+    local v4, v6 = {}, {}
+    for entry in text:gmatch("[^%s,;]+") do
+        if entry:find(":", 1, true) then v6[#v6 + 1] = entry else v4[#v4 + 1] = entry end
+    end
+    return v4, v6
+end
+
+-- Custom DNS for `pr`: empty goes back to the servers DHCP hands out. The device takes the new
+-- servers at once, without reconnecting.
+local function set_dns(pr, text)
+    local v4, v6 = split_dns(text)
+    local custom = #v4 + #v6 > 0
+    local edit = { ipv4 = { dns = v4, ignore_auto_dns = custom } }
+    if pr.ipv6 then edit.ipv6 = { dns = v6, ignore_auto_dns = custom } end
+    local ok, err = pcall(net.update_profile, net, pr.uuid, edit)
+    if not ok then return tostring(err):gsub("^.-:%d+: ", "") end
+    net:reapply_profile(pr.uuid)
+    return ""
+end
+
+-- Address, DNS and the joined network's saved settings: joining on its own, metered, custom DNS.
+local function details_rows()
+    local current = computed({ net, profiles }, current_profile)
+    local dns_error = state("settings.wifi.dns_error", "")
+    local function from_device(fn)
+        return net:map(function(n)
+            local dev = wifi_device(n)
+            return dev and dev.connected and fn(dev) or ""
+        end, "")
+    end
+    -- Rebuilt per network, not on every push.
+    return column {
+        width = "fill",
+        children = current:map(function(pr) return pr and pr.uuid or "" end):map(function(uuid)
+            local pr = current:get()
+            if uuid == "" or not pr then return {} end
+            local custom = pr.ipv4 and pr.ipv4.ignore_auto_dns and table.concat(pr.ipv4.dns, ", ") or ""
+            local list = {
+                rows.heading("This network"),
+                rows.line({ rows.label("Address") }, { rows.caption(from_device(function(d) return d.wifi_ip or "getting one…" end)) }),
+                rows.line({ rows.label("DNS servers") }, {
+                    rows.caption(from_device(function(d) return #d.dns > 0 and table.concat(d.dns, ", ") or "none" end)),
+                }),
+                rows.line({ rows.label("Join automatically") }, {
+                    c.toggle {
+                        id = "settings.wifi.autoconnect",
+                        value = current:map(function(p) return p ~= nil and p.autoconnect end),
+                        on_toggle = function(on) net:update_profile(uuid, { autoconnect = on }) end,
+                    },
+                }),
+                rows.line({ rows.label("Metered"), rows.caption("apps hold back large downloads") }, {
+                    c.toggle {
+                        id = "settings.wifi.metered",
+                        value = current:map(function(p) return p ~= nil and p.metered == "yes" end),
+                        on_toggle = function(on)
+                            net:update_profile(uuid, { metered = on and "yes" or "no" })
+                            net:reapply_profile(uuid)
+                        end,
+                    },
+                }),
+                rows.line({
+                    rows.label("Custom DNS", { width = theme.settings.wifi_hidden_label_w }),
+                    c.field {
+                        id = "settings.wifi.dns",
+                        width = theme.settings.wifi_ssid_w,
+                        size = theme.font.lg,
+                        initial_text = custom,
+                        placeholder = "Automatic, or servers then Enter",
+                        on_submit = function(text) dns_error:set(set_dns(pr, text)) end,
+                    },
+                }),
+            }
+            local problem = computed({ dns_error, profiles }, function(e, p)
+                if e ~= "" then return e end
+                local pe = p and p.error
+                return pe and pe.uuid == uuid and ("Couldn't save: " .. pe.message) or ""
+            end, "")
+            list[#list + 1] = column {
+                width = "fill",
+                visible = problem:map(function(m) return m ~= "" end),
+                children = { rows.line({ rows.caption(problem, { foreground = theme.DEEP_RED }) }) },
+            }
+            return list
+        end),
     }
 end
 
@@ -235,6 +337,7 @@ return {
     on_open = function() net:scan() end,
     build = function()
         local list = radio_rows()
+        list[#list + 1] = details_rows()
         list[#list + 1] = ethernet_rows()
         list[#list + 1] = error_row()
         list[#list + 1] = rows.heading("Visible networks")
