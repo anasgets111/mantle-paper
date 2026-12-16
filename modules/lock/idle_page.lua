@@ -72,19 +72,58 @@ local function stepper(stage)
     }
 end
 
--- One action: what it does, then how long after the last input. A fixed order; the times decide
--- which runs first, and the line above the rows spells that out.
-local function stage_row(key)
+-- The actions in the order they run on the profile on screen, then the Never ones. Rows are keyed
+-- by action, so a time change that passes another action slides its row there.
+local order = computed({ settings, shown_profile }, function(s, profile)
+    local keys, seen = {}, {}
+    for _, entry in ipairs(idle.plan(s, profile).list) do
+        if entry.key ~= "dim" then
+            keys[#keys + 1] = entry.key
+            seen[entry.key] = true
+        end
+    end
+    local count = #keys
+    for _, key in ipairs(idle.ACTIONS) do
+        if not seen[key] then keys[#keys + 1] = key end
+    end
+    return { keys = keys, count = count }
+end, { keys = idle.ACTIONS, count = 0 })
+
+-- One action: its step number, what it does, then how long after the last input.
+local function stage_row(item)
+    local key = item.key
     local stage = assert(idle.stage(key))
-    local enabled = computed({ settings, shown_profile }, function(s, profile)
-        local held = s[profile]
-        return held[key .. "_on"] and held[key .. "_sec"] > 0
+    local step = order:map(function(o)
+        local at = util.index_of(o.keys, key)
+        return (at and at <= o.count) and tostring(at) or "–"
     end)
-    return rows.line({
-        icons.doodle(stage.icon, theme.icon.md, theme.INK),
-        k.body(stage.title .. " after", theme.font.control, { foreground = util.choose(enabled, theme.INK, theme.INK_SOFT) }),
-    }, { stepper(stage) })
+    local enabled = step:map(function(n) return n ~= "–" end)
+    return rect {
+        width = "fill",
+        animate = { move = { duration = 260, easing = "out_cubic" } },
+        children = {
+            rows.line({
+                k.hand(step, theme.font.title, {
+                    font_weight = theme.BOLD, width = theme.icon.md, align_v = "center",
+                    foreground = util.choose(enabled, theme.BLUE, theme.INK_SOFT),
+                }),
+                icons.doodle(stage.icon, theme.icon.md, theme.INK),
+                k.body(stage.title .. " after", theme.font.control, { foreground = util.choose(enabled, theme.INK, theme.INK_SOFT) }),
+            }, { stepper(stage) }),
+        },
+    }
 end
+
+local stages = list {
+    width = "fill",
+    items = order:map(function(o)
+        local items = {}
+        for i, key in ipairs(o.keys) do items[i] = { key = key } end
+        return items
+    end),
+    key = function(item) return item.key end,
+    each = stage_row,
+}
 
 -- A ruled row: the words on the left, the switch at the right edge.
 local function switch_row(id, label, value, on_toggle)
@@ -109,17 +148,6 @@ local function setting_toggle(id, label, field)
     return switch_row(id, label, settings:map(function(s) return s[field] end),
         function(on) idle.write({ [field] = on }) end)
 end
-
--- The order the profile on screen runs in: "Dim 4m 40s → Lock 5m → Turn the screen off 5m".
-local sequence = computed({ settings, shown_profile }, function(s, profile)
-    local plan = idle.plan(s, profile)
-    if plan.total == 0 then return "Nothing happens when idle" end
-    local steps = {}
-    for i, entry in ipairs(plan.list) do
-        steps[i] = (i == 1 and entry.title or entry.title:lower()) .. " " .. idle.format(entry.at)
-    end
-    return table.concat(steps, "  →  ")
-end, "")
 
 local status = computed({ settings, idle.reasons }, function(s, reasons)
     if #reasons > 0 then return "Held awake by: " .. table.concat(reasons, ", ") end
@@ -182,10 +210,9 @@ local function build(part)
                 }),
             },
         })
-        add(rows.line({ k.hand(sequence, theme.font.label, { foreground = theme.DEEP_BLUE, width = "fill", elide = "end" }) }))
-        for _, key in ipairs(idle.ACTIONS) do add(stage_row(key)) end
+        add(stages)
         add(setting_toggle_profile("dim", "Dim the screen first, as a warning"))
-        add(rows.note("Times count from your last input. Sleep always locks first."))
+        add(rows.note("Times count from your last input; the rows keep the order they run in."))
     end
     if part ~= "idle" then
         add(rows.heading("Keep awake"))

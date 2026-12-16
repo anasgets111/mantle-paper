@@ -379,7 +379,7 @@ theme.lock = {
     content_top = s(48),
     cover_w = s(600), cover_h = s(800),
     disabled_note_inset = s(40),
-    duration_w = s(90),
+    duration_w = s(112),
     label_w = s(460), label_h = s(270),
     label_rule_inset = s(130),
     label_tape_w = s(120),

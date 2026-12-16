@@ -91,7 +91,8 @@ local function from_chained(old)
                 local sec = type(held[key .. "_sec"]) == "number" and held[key .. "_sec"] or nil
                 if sec and key ~= "dim" then
                     out[key .. "_on"] = held[key .. "_on"]
-                    out[key .. "_sec"] = at + sec
+                    -- Whole minutes: a sum like 2m 30s reads as noise on the page.
+                    out[key .. "_sec"] = math.max(60, math.floor((at + sec) / 60 + 0.5) * 60)
                 end
                 if sec and held[key .. "_on"] then at = at + sec end
             end
