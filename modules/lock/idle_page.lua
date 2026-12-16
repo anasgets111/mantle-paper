@@ -11,8 +11,6 @@ local G = require("modules.lock.glyphs")
 local tooltip = require("components.tooltip")
 local rows = require("modules.settings.rows")
 
--- One ruled pitch per stage, so the rules run under the text and all four stages fit the tab.
-local ROW_H = rows.PITCH
 -- The page body: the notebook's content width less its 12 px right padding.
 local BODY_W = rows.WIDTH - theme.spacing.md
 
@@ -30,10 +28,7 @@ local shown_profile = computed({ picked, idle.active_profile, has_battery }, fun
     return chosen ~= "" and chosen or active
 end)
 
-local dragging = state("lock.idle.drag", {})
-local stage_bounds = geometry("lock.idle.stages")
-
--- A timeout picker: paper discs step through the stage's options, Off first.
+-- A timeout picker: paper discs step through the stage's options, Never first.
 local function stepper(stage)
     local on_key, sec_key = stage.key .. "_on", stage.key .. "_sec"
     local current = computed({ settings, shown_profile }, function(s, profile)
@@ -55,7 +50,7 @@ local function stepper(stage)
         local sec = options[math.max(1, math.min(#options, at + dir))]
         local profile = shown_profile:get()
         local held = idle.read(idle.settings:get())[profile]
-        -- Off keeps the stored seconds, so switching back on restores them.
+        -- Never keeps the stored seconds, so switching back on restores them.
         held[on_key] = sec > 0
         if sec > 0 then held[sec_key] = sec end
         idle.write({ [profile] = held })
@@ -63,8 +58,6 @@ local function stepper(stage)
     return row {
         spacing = theme.spacing.xs,
         align_v = "center",
-        -- A press here is a click, never the start of a row drag.
-        on_drag = function() end,
         on_wheel = function(_, steps) step(steps > 0 and 1 or -1) end,
         children = {
             tips.wrap(controls.disc_button { id = "lock.idle.less." .. stage.key, icon = G.less, size = theme.control.sm, seed = 3,
@@ -79,82 +72,19 @@ local function stepper(stage)
     }
 end
 
-local function stage_row(item)
-    local stage = assert(idle.stage(item.key))
+-- One action: what it does, then how long after the last input. A fixed order; the times decide
+-- which runs first, and the line above the rows spells that out.
+local function stage_row(key)
+    local stage = assert(idle.stage(key))
     local enabled = computed({ settings, shown_profile }, function(s, profile)
         local held = s[profile]
-        return held[item.key .. "_on"] and held[item.key .. "_sec"] > 0
+        return held[key .. "_on"] and held[key .. "_sec"] > 0
     end)
-    local mine = dragging:map(function(drag) return drag.key == item.key end)
-    local cut = elided("lock.idle.detail." .. item.key)
-    return rect {
-        width = "fill",
-        height = ROW_H,
-        cursor = util.choose(mine, "grabbing", "grab"),
-        z = util.choose(mine, 1, 0),
-        rotate = mine:map(function(v) return v and -0.8 or 0 end),
-        animate = { rotate = { spring = { stiffness = 300, damping = 18 } } },
-        translate = dragging:map(function(drag)
-            if not drag.key then return { y = 0 } end
-            if drag.key == item.key then return { y = drag.offset } end
-            if item.index > drag.index and item.index <= drag.target then return { y = -ROW_H } end
-            if item.index < drag.index and item.index >= drag.target then return { y = ROW_H } end
-            return { y = 0 }
-        end),
-        on_drag = function(r, pointer, phase)
-            if phase == "start" then
-                dragging:set({ key = item.key, index = item.index, target = item.index, offset = 0, grab_y = pointer.y })
-                return
-            end
-            local drag = dragging:get()
-            if drag.key ~= item.key then return end
-            local bounds = stage_bounds:get()
-            local count = #settings:get().order
-            local offset = r.y + pointer.y - drag.grab_y - bounds.y - (drag.index - 1) * ROW_H
-            offset = math.max((1 - drag.index) * ROW_H, math.min((count - drag.index) * ROW_H, offset))
-            local target = drag.index + math.floor(offset / ROW_H + 0.5)
-            if phase == "end" then
-                dragging:set({})
-                idle.move(item.key, target)
-            else
-                dragging:set({ key = drag.key, index = drag.index, target = target, offset = offset, grab_y = drag.grab_y })
-            end
-        end,
-        children = {
-            -- Lifted while dragged: the row becomes a scrap of card stock held above the page.
-            rect {
-                width = "fill",
-                height = ROW_H - 2,
-                align_v = "center",
-                shape = k.torn(BODY_W, ROW_H - theme.lock.stage_highlight_inset, 70 + item.index, theme.paper.light_tear),
-                background = theme.CARD,
-                opacity = util.choose(mine, 1, 0),
-                shadows = theme.SHADOW.lift,
-            },
-            rows.line({
-                icons.doodle(G.drag, theme.icon.label, theme.INK_SOFT),
-                k.hand(tostring(item.index), theme.font.title, { font_weight = theme.BOLD, foreground = theme.BLUE, width = theme.lock.stage_title_inset }),
-                icons.doodle(stage.icon, theme.icon.md, theme.INK),
-                k.body(stage.title, theme.font.control, { foreground = util.choose(enabled, theme.INK, theme.INK_SOFT) }),
-                tips.wrap(k.body(stage.detail, theme.font.xs, { foreground = theme.INK_SOFT, width = "fill", elide = "end", elided = cut }),
-                    "lock.idle.detail." .. item.key, function() return cut:get() and stage.detail or "" end),
-            }, { stepper(stage) }),
-        },
-    }
+    return rows.line({
+        icons.doodle(stage.icon, theme.icon.md, theme.INK),
+        k.body(stage.title .. " after", theme.font.control, { foreground = util.choose(enabled, theme.INK, theme.INK_SOFT) }),
+    }, { stepper(stage) })
 end
-
--- Stored order, as a `list`: declared children cannot be reordered.
-local stages = list {
-    width = "fill",
-    geometry = stage_bounds,
-    items = settings:map(function(s)
-        local items = {}
-        for index, key in ipairs(s.order) do items[index] = { key = key, index = index } end
-        return items
-    end),
-    key = function(item) return item.key end,
-    each = stage_row,
-}
 
 -- A ruled row: the words on the left, the switch at the right edge.
 local function switch_row(id, label, value, on_toggle)
@@ -163,17 +93,37 @@ local function switch_row(id, label, value, on_toggle)
     })
 end
 
+-- A switch for `<key>_on` in the profile on screen.
+local function setting_toggle_profile(key, label)
+    return switch_row(key, label, computed({ settings, shown_profile }, function(s, profile)
+        return s[profile][key .. "_on"]
+    end, false), function(on)
+        local profile = shown_profile:get()
+        local held = idle.read(idle.settings:get())[profile]
+        held[key .. "_on"] = on
+        idle.write({ [profile] = held })
+    end)
+end
+
 local function setting_toggle(id, label, field)
     return switch_row(id, label, settings:map(function(s) return s[field] end),
         function(on) idle.write({ [field] = on }) end)
 end
 
-local status = computed({ settings, idle.schedule, idle.reasons }, function(s, plan, reasons)
+-- The order the profile on screen runs in: "Dim 4m 40s → Lock 5m → Turn the screen off 5m".
+local sequence = computed({ settings, shown_profile }, function(s, profile)
+    local plan = idle.plan(s, profile)
+    if plan.total == 0 then return "Nothing happens when idle" end
+    local steps = {}
+    for i, entry in ipairs(plan.list) do
+        steps[i] = (i == 1 and entry.title or entry.title:lower()) .. " " .. idle.format(entry.at)
+    end
+    return table.concat(steps, "  →  ")
+end, "")
+
+local status = computed({ settings, idle.reasons }, function(s, reasons)
     if #reasons > 0 then return "Held awake by: " .. table.concat(reasons, ", ") end
-    if plan.total == 0 then return "No steps on this profile" end
-    local first = plan.list[1]
-    local line = string.format("%s after %s idle", first.title:lower(), idle.format(first.at))
-    return s.enabled and "First: " .. line or "Paused; would " .. line
+    return s.enabled and "" or "Paused: nothing runs until Automatic actions is on"
 end)
 
 -- Called like a function by the settings page; `surface` is the tooltip popup for the shell's list.
@@ -213,7 +163,11 @@ local function build(part)
         add(rows.heading("When idle"))
         add(switch_row("enabled", "Automatic actions", settings:map(function(s) return s.enabled end),
             function(on) idle.write({ enabled = on }) end))
-        add(rows.line({ rows.caption(status, { width = "fill", elide = "end" }) }))
+        add(rect {
+            width = "fill",
+            visible = status:map(function(text) return text ~= "" end),
+            children = { rows.line({ rows.caption(status, { width = "fill", elide = "end" }) }) },
+        })
         add(rect {
             width = "fill",
             visible = has_battery,
@@ -228,8 +182,10 @@ local function build(part)
                 }),
             },
         })
-        add(rows.note("Each step counts from the one before it. Drag a row to change the order."))
-        add(stages)
+        add(rows.line({ k.hand(sequence, theme.font.label, { foreground = theme.DEEP_BLUE, width = "fill", elide = "end" }) }))
+        for _, key in ipairs(idle.ACTIONS) do add(stage_row(key)) end
+        add(setting_toggle_profile("dim", "Dim the screen first, as a warning"))
+        add(rows.note("Times count from your last input. Sleep always locks first."))
     end
     if part ~= "idle" then
         add(rows.heading("Keep awake"))

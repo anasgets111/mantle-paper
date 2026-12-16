@@ -2,8 +2,10 @@
 -- Loading this fires nothing; `modules/lock/idle_run.lua` runs the stages, and only when
 -- `idle.ENABLED` is true.
 --
--- Stages arm one after another: each stage's seconds count from the one before it, and a stage
--- arms only once its predecessor reports `done`. Profiles: `ac` and `battery`.
+-- Each action's seconds count from the last input, so the order is whichever comes first. The plan
+-- turns them into a chain: a stage arms once its predecessor reports `done`, after the gap between
+-- their times. Dim is no timer of its own: a warning just before the first action. Profiles: `ac`
+-- and `battery`.
 local paths = require("lib.paths")
 local util = require("lib.util")
 local G = require("modules.lock.glyphs")
@@ -30,27 +32,26 @@ idle.blanked = state("lock.idle.blanked", false)
 
 local STAGES = {
     {
-        key = "dim", title = "Dim the screen", detail = "Any input brings it back",
-        icon = G.dim, options = { 30, 60, 90, 120, 180, 240, 300, 600 },
+        key = "dim", title = "Dim the screen",
         done = function() return idle.dimmed:get() end,
     },
     {
-        key = "lock", title = "Lock the screen", detail = "Needs your password to come back",
-        icon = G.lock, options = { 15, 30, 60, 120, 300, 600, 1800 },
+        key = "lock", title = "Lock the screen", icon = G.lock,
+        options = { 60, 120, 180, 300, 600, 900, 1800, 3600 },
         done = function()
             local lock = mantle.lock:get()
             return lock ~= nil and lock.active
         end,
     },
     {
-        key = "dpms", title = "Turn off displays", detail = "Until input comes back",
-        icon = G.display, options = { 15, 30, 60, 120, 300, 600, 900 },
+        key = "dpms", title = "Turn the screen off", icon = G.display,
+        options = { 60, 120, 180, 300, 600, 900, 1800, 3600 },
         done = function() return idle.blanked:get() end,
     },
     -- Terminal: no `done`, so nothing waits behind it.
     {
-        key = "suspend", title = "Suspend", detail = "Sleeps the machine",
-        icon = G.suspend, options = { 300, 600, 900, 1800, 3600, 7200 },
+        key = "suspend", title = "Suspend", icon = G.suspend,
+        options = { 300, 600, 900, 1200, 1800, 3600, 7200 },
     },
 }
 
@@ -58,41 +59,58 @@ function idle.stage(key)
     return util.find(STAGES, function(stage) return stage.key == key end)
 end
 
--- Seconds count from the stage before, so lowering the dim timeout cannot shorten the lock gap.
+--- The timed actions, in the order equal times run: lock before the screen goes dark.
+idle.ACTIONS = { "lock", "dpms", "suspend" }
+
+-- Seconds from the last input. The screen locks as it goes off; only a laptop on battery sleeps.
 local DEFAULTS = {
     ac = {
-        dim_on = true, dim_sec = 240, lock_on = true, lock_sec = 60,
-        dpms_on = true, dpms_sec = 60, suspend_on = false, suspend_sec = 1800,
+        dim_on = true, lock_on = true, lock_sec = 300,
+        dpms_on = true, dpms_sec = 300, suspend_on = false, suspend_sec = 1800,
     },
     battery = {
-        dim_on = true, dim_sec = 90, lock_on = true, lock_sec = 30,
-        dpms_on = true, dpms_sec = 30, suspend_on = true, suspend_sec = 600,
+        dim_on = true, lock_on = true, lock_sec = 120,
+        dpms_on = true, dpms_sec = 120, suspend_on = true, suspend_sec = 900,
     },
 }
 
--- Each stage exactly once: drop unknown and duplicate keys, append missing ones in default order.
-local function resolve_order(stored)
-    local seen, out = {}, {}
-    for _, key in ipairs(type(stored) == "table" and stored or {}) do
-        if type(key) == "string" and not seen[key] and idle.stage(key) then
-            seen[key] = true
-            out[#out + 1] = key
+-- How long before the first action the screen dims: 20 s, or half the wait when that is shorter.
+local DIM_LEAD = 20
+
+-- Files before `v = 2` held each step's seconds counted from the step before, in a dragged order:
+-- add them up once, in that order, so the old timings carry over.
+local function from_chained(old)
+    local stored = {}
+    for key, value in pairs(old) do stored[key] = value end
+    local order = type(stored.order) == "table" and stored.order or { "dim", "lock", "dpms", "suspend" }
+    for name in pairs(DEFAULTS) do
+        local held = type(stored[name]) == "table" and stored[name] or nil
+        if held then
+            local at, out = 0, { dim_on = held.dim_on }
+            for _, key in ipairs(order) do
+                local sec = type(held[key .. "_sec"]) == "number" and held[key .. "_sec"] or nil
+                if sec and key ~= "dim" then
+                    out[key .. "_on"] = held[key .. "_on"]
+                    out[key .. "_sec"] = at + sec
+                end
+                if sec and held[key .. "_on"] then at = at + sec end
+            end
+            stored[name] = out
         end
     end
-    for _, stage in ipairs(STAGES) do
-        if not seen[stage.key] then out[#out + 1] = stage.key end
-    end
-    return out
+    return stored
 end
 
 --- Every key filled: a hand-edited or older file may lack some.
 function idle.read(stored)
     stored = type(stored) == "table" and stored or {}
+    if stored.v ~= 2 then stored = from_chained(stored) end
+    ---@type table<string, any>
     local out = {
+        v = 2,
         enabled = stored.enabled == true,
         privacy_auto_inhibit = stored.privacy_auto_inhibit ~= false,
         sleep_holds_keep_awake = stored.sleep_holds_keep_awake ~= false,
-        order = resolve_order(stored.order),
     }
     for name, fallback in pairs(DEFAULTS) do
         local held = type(stored[name]) == "table" and stored[name] or {}
@@ -117,7 +135,7 @@ end
 
 --- "Off", "45s", "5m", "1m 30s", "2h".
 function idle.format(sec)
-    if sec == nil or sec <= 0 then return "Off" end
+    if sec == nil or sec <= 0 then return "Never" end
     if sec < 60 then return string.format("%ds", sec) end
     if sec % 3600 == 0 then return string.format("%dh", sec // 3600) end
     if sec % 60 == 0 then return string.format("%dm", sec // 60) end
@@ -131,17 +149,29 @@ end
 --- No UPower means AC: a machine that cannot say it is on battery is plugged in.
 idle.active_profile = mantle.power:map(idle.profile_of, "ac")
 
---- Runnable stages in order with their delays; `at` is the running total, for display.
+--- Runnable stages in time order: `at` is seconds from the last input, `delay` the gap from the
+--- stage before, which is what the runner waits.
 function idle.plan(settings, profile)
     local numbers = settings[profile]
-    local list, from = {}, 0
-    for _, key in ipairs(settings.order) do
-        local stage = idle.stage(key)
-        local delay = stage and numbers[key .. "_sec"] or 0
-        if stage and numbers[key .. "_on"] and delay > 0 then
-            from = from + delay
-            list[#list + 1] = { key = key, title = stage.title, at = from, delay = delay }
+    local list = {}
+    for rank, key in ipairs(idle.ACTIONS) do
+        local sec = numbers[key .. "_sec"]
+        if numbers[key .. "_on"] and sec > 0 then
+            list[#list + 1] = { key = key, title = idle.stage(key).title, at = sec, rank = rank }
         end
+    end
+    table.sort(list, function(x, y)
+        if x.at ~= y.at then return x.at < y.at end
+        return x.rank < y.rank
+    end)
+    if numbers.dim_on and list[1] then
+        local first = list[1].at
+        table.insert(list, 1, { key = "dim", title = idle.stage("dim").title, at = first - math.min(DIM_LEAD, first // 2) })
+    end
+    local from = 0
+    for _, entry in ipairs(list) do
+        entry.delay = entry.at - from
+        from = entry.at
     end
     return { list = list, total = from }
 end
@@ -152,14 +182,6 @@ function idle.armed(plan)
         local stage = idle.stage(entry.key)
         if not (stage and stage.done and stage.done() == true) then return entry end
     end
-end
-
---- Move stage `key` to position `to` (1-based), keeping the others in order.
-function idle.move(key, to)
-    local order = idle.read(store.idle:get()).order
-    local at = util.index_of(order, key)
-    if at == nil or to == at or to < 1 or to > #order then return end
-    idle.write({ order = util.move(order, at, to) })
 end
 
 idle.schedule = computed({ idle.settings, idle.active_profile }, idle.plan)

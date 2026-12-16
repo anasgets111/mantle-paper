@@ -399,8 +399,6 @@ theme.lock = {
     polkit_pad_left = s(30),
     polkit_pad_right = s(28),
     polkit_w = s(560),
-    stage_highlight_inset = s(2),
-    stage_title_inset = s(18),
 }
 
 theme.menu = {
