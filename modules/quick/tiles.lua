@@ -93,6 +93,8 @@ local function tile(o)
             -- Keyboard focus: a blue pencil loop instead of the engine's ring.
             rect {
                 opacity = util.choose(keyed, 1, 0),
+                -- It covers the tile, chevron included; clicks pass through to them.
+                hittable = false,
                 translate = { x = -4, y = -4 },
                 children = { controls.pencil_loop(TW + theme.quick.tile_loop_inset, TH + theme.quick.tile_loop_inset, o.seed) },
             },
