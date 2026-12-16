@@ -82,6 +82,29 @@ local function battery_text(b)
     return table.concat(parts, "  ·  ")
 end
 
+-- UPower's charge limit, shown only where the battery supports one.
+local function threshold_rows()
+    local threshold = mantle.battery:map(function(b) return b.charge_threshold end)
+    return column {
+        width = "fill",
+        children = threshold:map(function(t) return t and t.supported or false end):map(function(supported)
+            if not supported then return {} end
+            return {
+                rows.line({ icons.glyph("battery", theme.icon.md), rows.label("Limit charging") }, {
+                    rows.caption(threshold:map(function(t)
+                        return t and string.format("stops at %d%%, resumes below %d%%", t["end"], t.start) or ""
+                    end)),
+                    c.toggle {
+                        id = "settings.power.charge_limit",
+                        value = threshold:map(function(t) return t and t.enabled or false end),
+                        on_toggle = function(on) mantle.battery:enable_charge_threshold(on) end,
+                    },
+                }),
+            }
+        end),
+    }
+end
+
 local function battery_rows()
     local others = mantle.battery:map(function(b) return rows.key(b.peripherals, { "id", "name" }) end, "")
     return {
@@ -94,6 +117,7 @@ local function battery_rows()
             icons.glyph("battery", theme.icon.md),
             rows.label(mantle.battery:map(battery_text, "Reading the battery…")),
         }),
+        threshold_rows(),
         column {
             width = "fill",
             children = others:map(function()

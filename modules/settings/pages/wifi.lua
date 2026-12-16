@@ -14,6 +14,9 @@ net:map(function(n) return n.password_ssid ~= nil end, false):on_change(function
     if asking then scroll("settings.scroll.wifi"):scroll_to(0) end
 end)
 
+-- NetworkManager's activation steps, including the ones it starts itself (auto-connect, roaming).
+local CONNECTING = { prepare = true, config = true, need_auth = true, ip_config = true, ip_check = true, secondaries = true }
+
 local function wifi_device(n)
     return n and n.wifi_devices and n.wifi_devices[1]
 end
@@ -23,6 +26,7 @@ local function status(n)
     if not n.wifi_enabled then return "Off" end
     local dev = wifi_device(n)
     if n.connecting_ssid then return "Joining " .. n.connecting_ssid .. "…" end
+    if dev and CONNECTING[dev.state] then return "Connecting" .. (dev.ssid and (" to " .. dev.ssid) or "") .. "…" end
     if dev and dev.ssid then
         return "Connected to " .. dev.ssid .. (dev.wifi_ip and ("  ·  " .. dev.wifi_ip) or "")
     end
