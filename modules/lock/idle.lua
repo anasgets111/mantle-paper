@@ -127,7 +127,14 @@ function idle.write(patch)
     store:set("idle", current)
 end
 
---- "Off", "45s", "5m", "1m 30s", "2h".
+--- Patch one profile's fields, keeping the rest.
+function idle.write_profile(profile, patch)
+    local held = idle.read(store.idle:get())[profile]
+    for key, value in pairs(patch) do held[key] = value end
+    idle.write({ [profile] = held })
+end
+
+--- "Never", "45s", "5m", "1m 30s", "2h".
 function idle.format(sec)
     if sec == nil or sec <= 0 then return "Never" end
     if sec < 60 then return string.format("%ds", sec) end
@@ -151,13 +158,13 @@ function idle.plan(settings, profile)
     for rank, key in ipairs(idle.ACTIONS) do
         local sec = numbers[key .. "_sec"]
         if numbers[key .. "_on"] and sec > 0 then
-            list[#list + 1] = { key = key, title = idle.stage(key).title, at = sec, rank = rank }
+            list[#list + 1] = { key = key, at = sec, rank = rank }
         end
     end
     local off = util.find(list, function(entry) return entry.key == "dpms" end)
     if numbers.dim_on and off then
         -- Ranked between lock and screen off, so a lock at the same second still comes first.
-        list[#list + 1] = { key = "dim", title = idle.stage("dim").title, at = off.at - math.min(DIM_LEAD, off.at // 2), rank = 1.5 }
+        list[#list + 1] = { key = "dim", at = off.at - math.min(DIM_LEAD, off.at // 2), rank = 1.5 }
     end
     table.sort(list, function(x, y)
         if x.at ~= y.at then return x.at < y.at end
@@ -168,7 +175,7 @@ function idle.plan(settings, profile)
         entry.delay = entry.at - from
         from = entry.at
     end
-    return { list = list, total = from }
+    return { list = list }
 end
 
 --- The first stage of `plan` not yet `done`; a stage without `done` ends the chain.
@@ -178,8 +185,6 @@ function idle.armed(plan)
         if not (stage and stage.done and stage.done() == true) then return entry end
     end
 end
-
-idle.schedule = computed({ idle.settings, idle.active_profile }, idle.plan)
 
 -- Keep-awake ------------------------------------------------------------------------------------
 

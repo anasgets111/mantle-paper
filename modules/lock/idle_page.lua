@@ -45,12 +45,8 @@ local function stepper(stage)
         table.sort(options)
         local at = util.index_of(options, current:get()) or 1
         local sec = options[math.max(1, math.min(#options, at + dir))]
-        local profile = shown_profile:get()
-        local held = idle.read(idle.settings:get())[profile]
         -- Never keeps the stored seconds, so switching back on restores them.
-        held[on_key] = sec > 0
-        if sec > 0 then held[sec_key] = sec end
-        idle.write({ [profile] = held })
+        idle.write_profile(shown_profile:get(), { [on_key] = sec > 0, [sec_key] = sec > 0 and sec or nil })
     end
     return row {
         spacing = theme.spacing.xs,
@@ -133,12 +129,7 @@ end
 local function setting_toggle_profile(key, label)
     return switch_row(key, label, computed({ settings, shown_profile }, function(s, profile)
         return s[profile][key .. "_on"]
-    end, false), function(on)
-        local profile = shown_profile:get()
-        local held = idle.read(idle.settings:get())[profile]
-        held[key .. "_on"] = on
-        idle.write({ [profile] = held })
-    end)
+    end, false), function(on) idle.write_profile(shown_profile:get(), { [key .. "_on"] = on }) end)
 end
 
 local function setting_toggle(id, label, field)
