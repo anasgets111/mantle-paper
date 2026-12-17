@@ -10,6 +10,7 @@ local idle = require("modules.lock.idle")
 local scheme = require("lib.scheme")
 local nightlight = require("modules.nightlight")
 local pages = require("modules.quick.pages")
+local phone = require("modules.quick.phone")
 local recording = require("modules.recorder.service").recording
 
 local TW, TH = theme.quick.tile_w, theme.quick.tile_h
@@ -172,13 +173,14 @@ local dark_on = scheme.current:map(function(v) return v == "dark" end)
 local profile = mantle.power:map(function(p) return p.active_profile or "" end, "")
 
 
-local count = computed({ network, mantle.bluetooth, mantle.power, mantle.radio, nightlight.supported }, function(n, b, p, r, night)
+local count = computed({ network, mantle.bluetooth, mantle.power, mantle.radio, nightlight.supported, phone.available }, function(n, b, p, r, night, linked)
     local c = 4 -- Do not disturb, Keep awake, Dark style and Record always show.
     if night then c = c + 1 end
     if n and n.wifi_present then c = c + 1 end
     if b and b.available then c = c + 1 end
     if p and p.profiles and #p.profiles > 1 then c = c + 1 end
     if r and #r.radios > 0 then c = c + 1 end
+    if linked then c = c + 1 end
     return c
 end)
 
@@ -227,6 +229,13 @@ return {
                     ask("bluetooth", not b.enabled)
                     mantle.bluetooth:set_enabled(not b.enabled)
                 end,
+            },
+            tile {
+                id = "phone", label = "Phone", seed = 45, tilt = -0.4, details = "phone",
+                icon = phone.ICON,
+                on = phone.first:map(function(d) return d ~= nil end),
+                status = phone.status,
+                visible = phone.available,
             },
             tile {
                 id = "dnd", label = "Do not disturb", seed = 47, tilt = 0,

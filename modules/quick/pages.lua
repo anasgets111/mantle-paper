@@ -1,6 +1,6 @@
 -- Quick settings' detail pages: a list in place of the sheet's body, under a back arrow, so the
 -- sheet keeps its size and nothing moves under the pointer. `page` names the open one ("" for the
--- main body): wifi, bluetooth, sinks, sources, profile or power.
+-- main body): wifi, bluetooth, phone, sinks, sources, profile or power.
 local theme = require("theme")
 local k = require("lib.paper")
 local icons = require("components.icons")
@@ -9,6 +9,7 @@ local devices = require("modules.quick.devices")
 local networks = require("modules.quick.networks")
 local settings = require("modules.settings")
 local power = require("modules.startmenu.power")
+local phone = require("modules.quick.phone")
 
 local M = {}
 
@@ -30,6 +31,8 @@ M.reset = { M.page, armed, deadline, list_scroll }
 
 M.page:on_change(function(p)
     if p == "wifi" then net:scan() end
+    -- Phones re-announce themselves, so one that just woke shows without waiting.
+    if p == "phone" then mantle.android_connect:broadcast() end
     if armed:get() ~= "" then armed:set("") end
     list_scroll:scroll_to(0)
 end)
@@ -97,6 +100,7 @@ local PAGES = {
             return lines, #lines == 0 and "No paired devices yet" or nil
         end,
     },
+    phone = { title = "Phone", lines = phone.lines },
     sinks = {
         title = "Output", settings = "sound", link = "Sound settings",
         lines = function(width, tips) return devices.audio_lines("sinks", audio:get(), width, tips) end,
@@ -138,12 +142,14 @@ local PAGES = {
 M.PROFILE_NAMES = { ["power-saver"] = "Power saver", balanced = "Balanced", performance = "Performance" }
 
 -- What the open page shows, as a key: it is rebuilt only when that changes.
-local key = computed({ M.page, net, bt, audio, mantle.power, armed, mantle.clock }, function(p, n, b, a, pw)
+local key = computed({ M.page, net, bt, audio, mantle.power, armed, mantle.clock, mantle.android_connect, phone.sshfs }, function(p, n, b, a, pw, _, _, ac)
     if p == "wifi" then
         local dev = wifi_device(n)
         return networks.key("wifi", n, b) .. tostring(n and n.wifi_enabled) .. tostring(dev and dev.scanning)
     elseif p == "bluetooth" then
         return networks.key("bluetooth", n, b) .. tostring(b and b.enabled)
+    elseif p == "phone" then
+        return p .. phone.key(ac)
     elseif p == "sinks" or p == "sources" then
         local parts = { p }
         for _, d in ipairs(a and a[p] or {}) do parts[#parts + 1] = d.id .. "=" .. d.name .. (d.active and "*" or "") end
