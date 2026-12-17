@@ -36,7 +36,7 @@ return {
     account = identity:map(function(who)
         return string.format("%s@%s", USER, who.host ~= "" and who.host or "localhost")
     end),
-    -- First letters of the first two words: "Anas Khalifa" is "AK".
+    -- First letters of the first two words: "Ada Lovelace" is "AL".
     initials = full_name:map(function(name)
         local letters = ""
         local taken = 0
