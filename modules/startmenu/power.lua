@@ -1,11 +1,7 @@
 -- The power row: torn card-stock stubs for lock, log out, suspend, restart and shut down. Log out,
--- restart and shut down arm on the first click, show a 10 s countdown in red marker, and run only
--- on a second click inside it. Expiry, Escape, closing the menu or any other click disarms.
---
--- The pending + deadline pair comes from ~/.config/mantle/modules/bar/indicators/power_menu.lua,
--- with one change: there the deadline runs the action, here it only disarms, so nothing runs
--- without a second click. `run` has one call site, behind a live `mantle.clock:now()` check, so a
--- stale `pending` left by a reload is harmless.
+-- restart and shut down start a 10 s countdown in red marker and run when it ends; a second click
+-- runs them at once. Escape, closing the menu or any other click cancels, as in
+-- ~/.config/mantle/modules/bar/indicators/power_menu.lua.
 local theme = require("theme")
 local k = require("lib.paper")
 local icons = require("modules.startmenu.icons")
@@ -20,20 +16,22 @@ local M = {}
 local COUNTDOWN = 10
 local W, H = theme.startmenu.power_w, theme.startmenu.power_h
 
-local pending = state("startmenu.power_pending", "")
-local deadline = state("startmenu.power_deadline", 0)
+-- Renamed from `power_pending`/`power_deadline`, which stayed armed after expiring: now that the
+-- deadline runs the action, a reload must not inherit one of those.
+local pending = state("startmenu.power_armed", "")
+local deadline = state("startmenu.power_at", 0)
 M.reset = { pending, deadline }
 
 local ACTIONS = {
     { key = "lock", label = "Lock", icon = "lock", stock = "plain",
         run = function() mantle.lock:lock() end },
-    { key = "logout", label = "Log out", icon = "logout", stock = "danger", confirm = true,
+    { key = "logout", label = "Log out", doing = "Logging out", icon = "logout", stock = "danger", confirm = true,
         run = function() compositor.detach("logout") end },
     { key = "suspend", label = "Suspend", icon = "suspend", stock = "plain",
         run = function() process.detach("systemctl", { "suspend" }) end },
-    { key = "reboot", label = "Restart", icon = "reboot", stock = "danger", confirm = true,
+    { key = "reboot", label = "Restart", doing = "Restarting", icon = "reboot", stock = "danger", confirm = true,
         run = function() process.detach("systemctl", { "reboot" }) end },
-    { key = "poweroff", label = "Shut down", icon = "poweroff", stock = "danger", confirm = true,
+    { key = "poweroff", label = "Shut down", doing = "Shutting down", icon = "poweroff", stock = "danger", confirm = true,
         run = function() process.detach("systemctl", { "poweroff" }) end },
 }
 for _, a in ipairs(ACTIONS) do ACTIONS[a.key] = a end
@@ -61,6 +59,17 @@ end
 
 ui_state.on_modal_close("startmenu", M.disarm)
 
+local function run(a)
+    M.disarm()
+    ui_state.close_modal("startmenu")
+    a.run()
+end
+
+mantle.clock:on_change(function()
+    local key = pending:get()
+    if key ~= "" and mantle.clock:now() >= deadline:get() then run(ACTIONS[key]) end
+end)
+
 local function press(a)
     local armed = armed_now()
     if a.confirm and armed == "" then
@@ -68,11 +77,12 @@ local function press(a)
         pending:set(a.key)
         return
     end
-    M.disarm()
     -- A click on another stub while one is armed only cancels.
-    if armed ~= "" and armed ~= a.key then return end
-    ui_state.close_modal("startmenu")
-    a.run()
+    if armed ~= "" and armed ~= a.key then
+        M.disarm()
+        return
+    end
+    run(a)
 end
 
 -- Icon-only, so each stub names itself in a tooltip.
@@ -138,7 +148,7 @@ end
 local function caption()
     return left:map(function(l)
         if l.key == "" then return {} end
-        return { k.hand(string.format("%s in %d… click again", ACTIONS[l.key].label, l.seconds), theme.font.heading, {
+        return { k.hand(string.format("%s in %d\u{2026}", ACTIONS[l.key].doing, l.seconds), theme.font.heading, {
             font_weight = theme.BOLD, foreground = theme.DEEP_RED, align_h = "center",
         }) }
     end)

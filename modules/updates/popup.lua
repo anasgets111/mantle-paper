@@ -35,11 +35,17 @@ local anchor = state("updates.anchor", { x = 0, y = 0, width = 1, height = 1 })
 -- A click opens it with a grab, so an outside click closes it; `mantle call updates.toggle` has none.
 local grab = state("updates.grab", true)
 local log_open = state("updates.log_open", false)
-local restart_deadline = state("updates.restart_deadline", 0)
+-- When the armed restart runs, 0 when not armed. Renamed from `restart_deadline`, which stayed
+-- set after expiring: a reload must not inherit an expired one and fire it.
+local restart_at = state("updates.restart_at", 0)
 local LOG_SCROLL = scroll("updates.log")
 local LIST_SCROLL = scroll("updates.list")
 
-local function close() S.open:set(false) end
+-- Closing, Escape included, cancels an armed restart.
+local function close()
+    restart_at:set(0)
+    S.open:set(false)
+end
 
 -- A modal opening (start menu, settings) takes the screen.
 ui_state.active_modal:on_change(function(kind)
@@ -57,7 +63,7 @@ function M.open(r, with_grab)
     anchor:set({ x = r.x or 0, y = r.y or 0, width = math.max(1, r.width or 1), height = math.max(1, r.height or 1) })
     grab:set(with_grab ~= false)
     log_open:set(false)
-    restart_deadline:set(0)
+    restart_at:set(0)
     LIST_SCROLL:scroll_to(0)
     S.open:set(true)
 end
@@ -459,21 +465,34 @@ local running_view = column {
 
 local outcome = S.run:map(model.outcome)
 
--- Restart asks twice: the first click arms a 10 s countdown in red marker, the second restarts.
+-- The first click starts a 10 s countdown that restarts at 0; during it "Restart now" skips the
+-- wait and Cancel, Escape or closing the popup stops it.
 local COUNTDOWN = 10
-local left = computed({ mantle.clock, restart_deadline }, function(_, at)
-    return math.max(0, math.ceil(at - mantle.clock:now()))
+local left = computed({ mantle.clock, restart_at }, function(_, at)
+    return at > 0 and math.max(0, math.ceil(at - mantle.clock:now())) or 0
 end, 0)
 
-local function restart_button(n)
-    return button("restart", n > 0 and ("Yes, restart · " .. n) or "Restart now", "danger", function()
-        if left:get() > 0 then
-            restart_deadline:set(0)
-            S.restart()
-        else
-            restart_deadline:set(mantle.clock:now() + COUNTDOWN)
-        end
-    end)
+local function restart_now()
+    restart_at:set(0)
+    S.restart()
+end
+
+mantle.clock:on_change(function()
+    local at = restart_at:get()
+    if at > 0 and mantle.clock:now() >= at then restart_now() end
+end)
+
+local function restart_buttons(n)
+    if n == 0 then
+        return button("restart", "Restart", "danger", function() restart_at:set(mantle.clock:now() + COUNTDOWN) end)
+    end
+    return row {
+        spacing = theme.spacing.sm,
+        children = {
+            button("restart.cancel", "Cancel", "plain", function() restart_at:set(0) end),
+            button("restart", "Restart now", "danger", restart_now),
+        },
+    }
 end
 
 -- The button sits under the text, so its armed label can grow without crowding the title.
@@ -495,7 +514,7 @@ local restart_note = rect {
                             children = {
                                 hand("Restart to finish updating", theme.font.heading, { font_weight = theme.BOLD }),
                                 body(left:map(function(n)
-                                    return n > 0 and string.format("Click again within %d s to restart now.", n)
+                                    return n > 0 and string.format("Restarting in %d s\u{2026}", n)
                                         or "The new kernel or system libraries load on the next boot."
                                 end), theme.font.xs, {
                                     foreground = left:map(function(n) return n > 0 and theme.DEEP_RED or INK_SOFT end),
@@ -505,7 +524,7 @@ local restart_note = rect {
                         },
                     },
                 },
-                rect { align_h = "end", children = left:map(function(n) return { restart_button(n) } end) },
+                rect { align_h = "end", children = left:map(function(n) return { restart_buttons(n) } end) },
             },
         }, 93),
     },

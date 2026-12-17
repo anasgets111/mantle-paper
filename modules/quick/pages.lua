@@ -15,12 +15,15 @@ local M = {}
 local net, bt, audio = mantle.network, mantle.bluetooth, mantle.audio
 local LPAD, GAP = theme.quick.device_pad, theme.quick.gap
 local HEAD_H, NOTE_H, FOOT_H = theme.quick.page_head_h, theme.quick.page_note_h, theme.quick.page_foot_h
--- Log out, restart and shut down run on a second click inside this many seconds, as in the start menu.
+-- Log out, restart and shut down run when this countdown ends, or at once on a second click, as
+-- in the start menu. Escape, closing the sheet or clicking another line cancels.
 local COUNTDOWN = 10
 
 M.page = state("quick.page", "")
-local armed = state("quick.power_armed", "")
-local deadline = state("quick.power_deadline", 0)
+-- Renamed from `power_armed`/`power_deadline`, which could outlive their deadline: a reload must
+-- not inherit an expired arming now that the deadline runs it.
+local armed = state("quick.power_pending", "")
+local deadline = state("quick.power_at", 0)
 local list_scroll = scroll("quick.page.list")
 -- Cleared when the sheet closes.
 M.reset = { M.page, armed, deadline, list_scroll }
@@ -38,17 +41,30 @@ local function seconds_left()
     return armed:get() ~= "" and left > 0 and math.ceil(left) or 0
 end
 
+-- The action ends the session, so the sheet is left as it is.
+mantle.clock:on_change(function()
+    local key = armed:get()
+    if key ~= "" and mantle.clock:now() >= deadline:get() then
+        armed:set("")
+        power.ACTIONS[key].run()
+    end
+end)
+
 local function power_line(a, i, width, tips, close)
     local left = armed:get() == a.key and seconds_left() or 0
     return devices.line {
         slot = "quick.power." .. a.key, width = width, index = i, tips = tips,
-        label = left > 0 and string.format("%s in %d… click again", a.label, left) or a.label,
+        label = left > 0 and string.format("%s in %d\u{2026} Esc cancels", a.doing, left) or a.label,
         on_click = function()
-            if a.confirm and (armed:get() ~= a.key or seconds_left() == 0) then
+            local current = armed:get()
+            if a.confirm and current == "" then
                 deadline:set(mantle.clock:now() + COUNTDOWN)
                 armed:set(a.key)
                 return
             end
+            armed:set("")
+            -- A click on another line while one is armed only cancels.
+            if current ~= "" and current ~= a.key then return end
             close()
             a.run()
         end,
