@@ -233,7 +233,7 @@ return {
             tile {
                 id = "phone", label = "Phone", seed = 45, tilt = -0.4, details = "phone",
                 icon = phone.ICON,
-                on = phone.first:map(function(d) return d ~= nil end),
+                on = phone.on,
                 status = phone.status,
                 visible = phone.available,
             },

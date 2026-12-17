@@ -9,6 +9,7 @@ local icons = require("modules.taskbar.icons")
 local tips = require("modules.taskbar.tips")
 local menus = require("modules.taskbar.menus")
 local press = require("modules.taskbar.press")
+local phone = require("modules.phone.service")
 
 local M = {}
 
@@ -69,6 +70,12 @@ local function status_text()
     end
     local b = mantle.bluetooth:get()
     if b and b.available then parts[#parts + 1] = b.enabled and "Bluetooth on" or "Bluetooth off" end
+    local req, linked = phone.requests:get(), phone.first:get()
+    if #req > 0 then
+        parts[#parts + 1] = req[1].name .. " wants to pair"
+    elseif linked then
+        parts[#parts + 1] = linked.name .. (linked.battery and (" " .. linked.battery .. "%") or "")
+    end
     local s = default_sink(mantle.audio:get())
     if s then parts[#parts + 1] = s.muted and "Muted" or ("Volume " .. math.floor((s.volume or 0) + 0.5) .. "%") end
     local bat = mantle.battery:get()
@@ -145,6 +152,12 @@ function M.icons(output)
             -- No adapter, no glyph: a crossed-out one would say Bluetooth could be turned on.
             util.with(icons.status_glyph(mantle.bluetooth:map(M.bluetooth_name, "bluetooth-off")), "visible",
                 mantle.bluetooth:map(function(b) return b.available end, false)),
+            -- A linked phone, or a pairing request in red: it lapses in 30 s, so it must be seen.
+            util.with(icons.status_glyph("phone", computed({ phone.requests }, function(req)
+                return #req > 0 and theme.RED or theme.INK
+            end, theme.INK)), "visible", computed({ phone.first, phone.requests }, function(d, req)
+                return d ~= false or #req > 0
+            end, false)),
             -- Wheel over the speaker: the default sink, 5 % a notch, as in quick settings.
             rect {
                 align_v = "center",

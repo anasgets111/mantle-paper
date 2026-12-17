@@ -10,6 +10,7 @@ local networks = require("modules.quick.networks")
 local settings = require("modules.settings")
 local power = require("modules.startmenu.power")
 local phone = require("modules.quick.phone")
+local phone_service = require("modules.phone.service")
 
 local M = {}
 
@@ -32,7 +33,7 @@ M.reset = { M.page, armed, deadline, list_scroll }
 M.page:on_change(function(p)
     if p == "wifi" then net:scan() end
     -- Phones re-announce themselves, so one that just woke shows without waiting.
-    if p == "phone" then mantle.android_connect:broadcast() end
+    if p == "phone" then phone_service.call("broadcast") end
     if armed:get() ~= "" then armed:set("") end
     list_scroll:scroll_to(0)
 end)
@@ -100,7 +101,8 @@ local PAGES = {
             return lines, #lines == 0 and "No paired devices yet" or nil
         end,
     },
-    phone = { title = "Phone", lines = phone.lines },
+    -- Cards and notes rather than one-line choices, so the page draws its own body.
+    phone = { title = "Phone", settings = "bluetooth", tab = 2, link = "Phone settings", body = phone.body },
     sinks = {
         title = "Output", settings = "sound", link = "Sound settings",
         lines = function(width, tips) return devices.audio_lines("sinks", audio:get(), width, tips) end,
@@ -142,14 +144,14 @@ local PAGES = {
 M.PROFILE_NAMES = { ["power-saver"] = "Power saver", balanced = "Balanced", performance = "Performance" }
 
 -- What the open page shows, as a key: it is rebuilt only when that changes.
-local key = computed({ M.page, net, bt, audio, mantle.power, armed, mantle.clock, mantle.android_connect, phone.sshfs }, function(p, n, b, a, pw, _, _, ac)
+local key = computed({ M.page, net, bt, audio, mantle.power, armed, mantle.clock, phone.key }, function(p, n, b, a, pw, _, _, ph)
     if p == "wifi" then
         local dev = wifi_device(n)
         return networks.key("wifi", n, b) .. tostring(n and n.wifi_enabled) .. tostring(dev and dev.scanning)
     elseif p == "bluetooth" then
         return networks.key("bluetooth", n, b) .. tostring(b and b.enabled)
     elseif p == "phone" then
-        return p .. phone.key(ac)
+        return p .. ph
     elseif p == "sinks" or p == "sources" then
         local parts = { p }
         for _, d in ipairs(a and a[p] or {}) do parts[#parts + 1] = d.id .. "=" .. d.name .. (d.active and "*" or "") end
@@ -183,7 +185,8 @@ end
 local function build(p, width, height, tips, close)
     local spec = PAGES[p]
     if not spec then return {} end
-    local lines, note = spec.lines(width - 2 * LPAD, tips, close)
+    local lines, note = {}, nil
+    if spec.lines then lines, note = spec.lines(width - 2 * LPAD, tips, close) end
     local head = { back(spec.title), rect { width = "fill" } }
     if spec.on then
         head[3] = controls.toggle { id = "quick.page." .. p, value = spec.on, on_toggle = spec.set }
@@ -193,12 +196,18 @@ local function build(p, width, height, tips, close)
     if note then
         children[#children + 1] = k.body(note, theme.font.caption, { foreground = theme.INK_SOFT, height = NOTE_H })
     end
-    children[#children + 1] = column {
-        width = "fill",
-        height = list_h,
-        scroll = devices.height(#lines) > list_h and list_scroll or nil,
-        children = #lines > 0 and { devices.sheet(lines, width, 930 + #p) } or {},
-    }
+    if spec.body then
+        children[#children + 1] = column {
+            width = "fill", height = list_h, spacing = GAP, scroll = list_scroll, children = spec.body(width, tips),
+        }
+    else
+        children[#children + 1] = column {
+            width = "fill",
+            height = list_h,
+            scroll = devices.height(#lines) > list_h and list_scroll or nil,
+            children = #lines > 0 and { devices.sheet(lines, width, 930 + #p) } or {},
+        }
+    end
     if spec.settings then
         children[#children + 1] = rect {
             height = FOOT_H,
@@ -207,7 +216,7 @@ local function build(p, width, height, tips, close)
                 label = type(spec.link) == "function" and spec.link(#lines) or spec.link,
                 on_click = function()
                     close()
-                    settings.open(spec.settings)
+                    settings.open(spec.settings, spec.tab)
                 end,
             } },
         }

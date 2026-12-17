@@ -50,6 +50,7 @@ local INK = {
     ["volume-medium"] = { 2.7, 19.4 },
     ["volume-high"] = { 2.7, 22.3 },
     battery = { 2.2, 21.8 },
+    phone = { 6.2, 17.8 },
 }
 
 local function ink(name)

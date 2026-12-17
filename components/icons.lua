@@ -385,6 +385,15 @@ local GLYPHS = {
     display = function()
         return { closed(3, 4, 21, 4, 21, 16, 3, 16), line(12, 16, 12, 19.8), line(7.5, 20, 16.5, 20) }
     end,
+    phone = function()
+        return { closed(7, 2.5, 17, 2.5, 17, 21.5, 7, 21.5), line(10.5, 5.2, 13.5, 5.2), dot(12, 18.6, 1.1) }
+    end,
+    clipboard = function()
+        return { closed(5.5, 5, 18.5, 5, 18.5, 21, 5.5, 21), closed(9, 3, 15, 3, 15, 6.8, 9, 6.8), line(8.5, 11.5, 15.5, 11.5), line(8.5, 15.5, 13.5, 15.5) }
+    end,
+    eject = function()
+        return { closed(12, 5, 19.5, 13.5, 4.5, 13.5), line(4.5, 18, 19.5, 18) }
+    end,
     user = function()
         return { arc(12, 8.3, 4.3, -30, 345), smooth(4.5, 20.5, 5.8, 16.6, 12, 14.4, 18.2, 16.6, 19.5, 20.5) }
     end,

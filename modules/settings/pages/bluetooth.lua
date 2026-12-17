@@ -1,10 +1,13 @@
--- Bluetooth page: adapter power and visibility, connected and paired devices, and a search for new
--- ones; pairing questions are asked on modules/prompts.lua's note. A search this page starts stops when the notebook closes.
+-- Bluetooth page, under two tabs. Bluetooth: adapter power and visibility, connected and paired
+-- devices, and a search for new ones; pairing questions are asked on modules/prompts.lua's note.
+-- Phone: the KDE Connect phone link (`modules/settings/pages/phone.lua`), here because the notebook
+-- has no room for a twelfth tab. A search this page starts stops when the notebook closes.
 local theme = require("theme")
 local c = require("components.controls")
 local rows = require("modules.settings.rows")
 local ui_state = require("lib.ui_state")
 local icons = require("modules.settings.icons")
+local phone_tab = require("modules.settings.pages.phone")
 
 local bt = mantle.bluetooth
 
@@ -97,6 +100,52 @@ local function search_rows()
     }
 end
 
+local function bluetooth_rows()
+    return {
+        rows.heading("Adapter"),
+        column {
+            width = "fill",
+            visible = bt:map(function(b) return not b.available end, true),
+            children = { rows.note("No Bluetooth adapter, or bluetoothd isn't running.") },
+        },
+        column {
+            width = "fill",
+            visible = bt:map(function(b) return b.available end, false),
+            children = {
+                rows.line({ rows.label("Bluetooth") }, {
+                    c.toggle {
+                        id = "settings.bluetooth.power",
+                        value = bt:map(function(b) return b.enabled end, false),
+                        on_toggle = function(on) bt:set_enabled(on) end,
+                    },
+                }),
+                rows.line({
+                    c.checkbox_row {
+                        id = "settings.bluetooth.visible",
+                        label = "Visible to other devices",
+                        value = bt:map(function(b) return b.discoverable end, false),
+                        on_toggle = function(on) bt:set_discoverable(on) end,
+                    },
+                }),
+            },
+        },
+        section("Connected", "connected_devices", function(d)
+            return device_row(d, {
+                rows.action("bt.off." .. d.mac, "Disconnect", function() bt:disconnect(d.mac) end),
+            }, d.battery and (d.battery .. "%") or nil)
+        end),
+        section("Paired", "paired_devices", function(d)
+            -- A blocked device cannot connect; Forget is its way out, since nothing here unblocks.
+            return device_row(d, {
+                d.blocked and rows.caption("blocked")
+                    or rows.action("bt.on." .. d.mac, "Connect", function() bt:connect(d.mac) end),
+                rows.action("bt.forget." .. d.mac, "Forget", function() bt:forget(d.mac) end),
+            })
+        end),
+        search_rows(),
+    }
+end
+
 return {
     key = "bluetooth",
     title = "Bluetooth",
@@ -107,48 +156,7 @@ return {
         end
     end,
     build = function()
-        return {
-            rows.heading("Adapter"),
-            column {
-                width = "fill",
-                visible = bt:map(function(b) return not b.available end, true),
-                children = { rows.note("No Bluetooth adapter, or bluetoothd isn't running.") },
-            },
-            column {
-                width = "fill",
-                visible = bt:map(function(b) return b.available end, false),
-                children = {
-                    rows.line({ rows.label("Bluetooth") }, {
-                        c.toggle {
-                            id = "settings.bluetooth.power",
-                            value = bt:map(function(b) return b.enabled end, false),
-                            on_toggle = function(on) bt:set_enabled(on) end,
-                        },
-                    }),
-                    rows.line({
-                        c.checkbox_row {
-                            id = "settings.bluetooth.visible",
-                            label = "Visible to other devices",
-                            value = bt:map(function(b) return b.discoverable end, false),
-                            on_toggle = function(on) bt:set_discoverable(on) end,
-                        },
-                    }),
-                },
-            },
-            section("Connected", "connected_devices", function(d)
-                return device_row(d, {
-                    rows.action("bt.off." .. d.mac, "Disconnect", function() bt:disconnect(d.mac) end),
-                }, d.battery and (d.battery .. "%") or nil)
-            end),
-            section("Paired", "paired_devices", function(d)
-                -- A blocked device cannot connect; Forget is its way out, since nothing here unblocks.
-                return device_row(d, {
-                    d.blocked and rows.caption("blocked")
-                        or rows.action("bt.on." .. d.mac, "Connect", function() bt:connect(d.mac) end),
-                    rows.action("bt.forget." .. d.mac, "Forget", function() bt:forget(d.mac) end),
-                })
-            end),
-            search_rows(),
-        }
+        local strip, tab = rows.tabs("bluetooth", { "Bluetooth", "Phone" })
+        return { strip, rows.pane(tab, 1, bluetooth_rows()), rows.pane(tab, 2, { phone_tab() }) }
     end,
 }
