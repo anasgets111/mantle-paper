@@ -5,15 +5,10 @@ local osd = require("modules.osd.service")
 local store = require("lib.store")
 local util = require("lib.util")
 
--- First time on a source: battery dims to 40 % (never brightens) and saves power; AC goes back to
--- balanced and keeps the brightness.
-local function first_time(on_battery, percent)
-    if on_battery then return { brightness = percent and math.min(percent, 40), profile = "power-saver" } end
-    return { profile = "balanced" }
-end
-
--- What was in use on the source being left is what it gets back next time, so a hand-picked level
--- or profile sticks per source without watching every change.
+-- Brightness: what was in use on the source being left is what it gets back next time, so a
+-- hand-picked level sticks per source; the first time on battery dims to 40 % (never brightens).
+-- Profile: battery is always power-saver; AC gets back the one it had when unplugged (balanced the
+-- first time).
 local function switch_source(power)
     if not store.power_source_adapt:get() then return end
     local saved = store.power_source:get() or {}
@@ -21,13 +16,14 @@ local function switch_source(power)
     local percent = backlight and backlight.percent
     local left = power.on_battery and "ac" or "battery"
     store:set("power_source", util.with(saved, left, { brightness = percent, profile = power.active_profile }))
-    local want = saved[power.on_battery and "battery" or "ac"] or first_time(power.on_battery, percent)
-    if want.brightness and percent and want.brightness ~= percent then
-        mantle.brightness:set(math.max(1, want.brightness))
-    end
+    local back = saved[power.on_battery and "battery" or "ac"] or {}
+    local brightness = back.brightness
+    if brightness == nil and power.on_battery then brightness = percent and math.min(percent, 40) end
+    local profile = power.on_battery and "power-saver" or back.profile or "balanced"
+    if brightness and percent and brightness ~= percent then mantle.brightness:set(math.max(1, brightness)) end
     -- Without power-profiles-daemon `profiles` is nil and nothing is set.
-    if want.profile and want.profile ~= power.active_profile and util.index_of(power.profiles or {}, want.profile) then
-        mantle.power:set_profile(want.profile)
+    if profile ~= power.active_profile and util.index_of(power.profiles or {}, profile) then
+        mantle.power:set_profile(profile)
     end
 end
 
