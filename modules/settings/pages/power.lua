@@ -6,6 +6,7 @@ local c = require("components.controls")
 local rows = require("modules.settings.rows")
 local icons = require("modules.settings.icons")
 local idle_page = require("modules.lock.idle_page")
+local store = require("lib.store")
 
 local PROFILE_NAMES = { ["power-saver"] = "Power saver", balanced = "Balanced", performance = "Performance" }
 
@@ -118,6 +119,13 @@ local function battery_rows()
             rows.label(mantle.battery:map(battery_text, "Reading the battery…")),
         }),
         threshold_rows(),
+        rows.line({ icons.glyph("battery", theme.icon.md), rows.label("Adjust brightness and power mode on battery") }, {
+            c.toggle {
+                id = "settings.power.source_adapt",
+                value = store.power_source_adapt,
+                on_toggle = function(on) store:set("power_source_adapt", on) end,
+            },
+        }),
         column {
             width = "fill",
             children = others:map(function()
