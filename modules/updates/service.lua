@@ -105,7 +105,11 @@ S.tools_runnable = computed({ saved.dev_tools, tools.present }, tools.runnable, 
 
 -- Effects: the real capability only ---------------------------------------------------------------
 
+-- One slot: drops the earlier update notifications so they don't pile up in the feed.
 local function notify(urgency, title, body)
+    for _, n in ipairs((mantle.notifications:get() or {}).feed or {}) do
+        if n.app_name == APP then mantle.notifications:dismiss(n.id) end
+    end
     process.detach("notify-send", { "-u", urgency, "-a", APP, "-i", "system-software-update", title, body })
 end
 
