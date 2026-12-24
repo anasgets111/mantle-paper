@@ -94,10 +94,10 @@ return function(opts)
         if s and s.authenticating then return "checking\u{2026}" end
         local err = s and s.error or ""
         if err ~= "" then return ERROR_TEXT[err] or err end
-        local notes = s and s.messages or {}
-        if #notes > 0 then return notes[#notes].text end
         local question = asked(s)
-        return question ~= "" and question or opts.idle or ""
+        if question ~= "" then return question end
+        local notes = s and s.messages or {}
+        return #notes > 0 and notes[#notes].text or opts.idle or ""
     end, opts.idle or "")
 
     -- Room for the submit disc beside it, when there is one.
