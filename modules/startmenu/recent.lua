@@ -66,7 +66,7 @@ function M.when(at, now)
     -- `os.time` read the fields as local time; shift by the UTC offset to get the real instant.
     local offset = os.time(os.date("*t", now)) - os.time(os.date("!*t", now))
     stamp = stamp + offset
-    if os.date("%Y%j", stamp) == os.date("%Y%j", now) then return os.date("%H:%M", stamp) end
+    if os.date("%Y%j", stamp) == os.date("%Y%j", now) then return (os.date("%I:%M %p", stamp):gsub("^0", "")) end
     return os.date("%b %d", stamp)
 end
 

@@ -55,9 +55,10 @@ local function in_window(m, from, to)
     return m >= from or m < to
 end
 
---- "20:00".
+--- "8:00 PM".
 function nightlight.format_time(m)
-    return string.format("%02d:%02d", m // 60 % 24, m % 60)
+    local h = m // 60 % 24
+    return string.format("%d:%02d %s", (h + 11) % 12 + 1, m % 60, h < 12 and "AM" or "PM")
 end
 
 --- Whether the screen should be warm right now.

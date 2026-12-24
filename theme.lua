@@ -420,7 +420,7 @@ theme.nightlight = {
     minutes_w = s(56),
     percent_w = s(30),
     slider_w = s(420),
-    time_value_w = s(70),
+    time_value_w = s(96),
 }
 
 theme.notifications = {
