@@ -23,10 +23,15 @@ with `mask_slots` and changes screens through `mantle.outputs`. It runs on Hyprl
     ./run.sh check                    # mantle check with the bundled fonts
     ./run.sh                          # start detached on every output
     PAPER_OUTPUT=DP-1 ./run.sh        # one output only
+    ./run.sh update                   # pull the latest version if it passes the check
+    ./run.sh autoupdate               # do that daily with a systemd user timer
     mantle stop --pid <pid>
 
 `run.sh` points fontconfig at `fonts.conf`, which adds the bundled fonts. Start the shell from your
 login session (Hyprland `exec-once`), so `$XDG_SESSION_ID` is set and the polkit agent can register.
+
+The running shell reloads after an update. An update that needs a newer Mantle is skipped until you
+upgrade Mantle. To stop daily updates: `systemctl --user disable --now paper-update.timer`.
 
 ## Optional tools
 
