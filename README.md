@@ -16,7 +16,7 @@ night light and a wallpaper picker.
 
 ## Run
 
-Needs Mantle built from `main`, newer than v0.17.2: the shell reads every keyboard layout's name from
+Needs Mantle 0.18.0 or newer: the shell reads every keyboard layout's name from
 `mantle.keyboard.layouts`, takes its icons from Papirus through `icon_theme`, draws password letters
 with `mask_slots` and changes screens through `mantle.outputs`. It runs on Hyprland and niri.
 
