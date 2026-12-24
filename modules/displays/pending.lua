@@ -21,12 +21,25 @@ function M.is_laptop(name)
     return name:match("^eDP") ~= nil or name:match("^LVDS") ~= nil or name:match("^DSI") ~= nil
 end
 
+--- What the user would call a screen: the laptop's own, else the monitor's model, else the compositor's
+--- label, else the connector.
+function M.label(name)
+    if M.is_laptop(name) then return "Laptop screen" end
+    for _, s in ipairs(mantle.screens:get() or {}) do
+        if s.name == name and s.model ~= "" then return s.model end
+    end
+    for _, o in ipairs((outputs:get() or {}).outputs or {}) do
+        if o.name == name and o.description ~= "" then return o.description end
+    end
+    return name
+end
+
 --- Whether the note has something to say: a countdown or an error.
 M.showing = outputs:map(function(s) return s ~= nil and (s.pending ~= nil or s.error ~= nil) end, false)
 
---- The note, `width` wide; `id` keeps each copy's control names apart, `on_keep` runs after Keep, and
---- `on_close`, when given, gets a close disc. Hidden with nothing to say.
-function M.note(id, width, on_keep, on_close)
+--- The note, `width` wide; `id` keeps each copy's control names apart, and `on_keep` runs when Keep is
+--- pressed, which the engine may still refuse through `error`. Hidden with nothing to say.
+function M.note(id, width, on_keep)
     local waiting = outputs:map(function(s) return s ~= nil and s.pending ~= nil end, false)
     return rect {
         visible = M.showing,
@@ -40,18 +53,10 @@ function M.note(id, width, on_keep, on_close)
                     spacing = theme.spacing.xs,
                     padding = { left = theme.spacing.roomy, right = theme.spacing.roomy, top = theme.spacing.lg, bottom = theme.spacing.md },
                     children = {
-                        row {
-                            width = "fill",
-                            children = {
-                                k.hand(outputs:map(function(s)
-                                    local p = s and s.pending
-                                    return p and string.format("Keep this? Going back in %d s", p.seconds_left) or ""
-                                end, ""), theme.font.title, { font_weight = theme.BOLD, width = "fill", visible = waiting }),
-                                on_close and controls.disc_button {
-                                    id = id .. ".close", icon = "close", size = theme.control.sm, tooltip = "Close", on_click = on_close,
-                                } or nil,
-                            },
-                        },
+                        k.hand(outputs:map(function(s)
+                            local p = s and s.pending
+                            return p and string.format("Keep this? Going back in %d s", p.seconds_left) or ""
+                        end, ""), theme.font.title, { font_weight = theme.BOLD, width = "fill", visible = waiting }),
                         k.body(outputs:map(function(s) return s and s.error or "" end, ""), theme.font.md, {
                             foreground = theme.DEEP_RED, width = "fill", wrap = "word",
                             visible = outputs:map(function(s) return s ~= nil and s.error ~= nil end, false),
@@ -63,8 +68,8 @@ function M.note(id, width, on_keep, on_close)
                             children = {
                                 controls.button { id = id .. ".undo", label = "Undo", on_click = function() outputs:revert() end },
                                 controls.button { id = id .. ".keep", label = "Keep", kind = "primary", on_click = function()
-                                    outputs:keep()
                                     if on_keep then on_keep() end
+                                    outputs:keep()
                                 end },
                             },
                         },

@@ -50,7 +50,7 @@ local function arrangement(screens)
                                 align_v = "center",
                                 spacing = 0,
                                 children = {
-                                    k.hand(s.name, theme.font.display, { font_weight = theme.BOLD, foreground = theme.DEEP_BLUE, align_h = "center" }),
+                                    k.hand(rows.clip(displays.label(s.name), 14), theme.font.title, { font_weight = theme.BOLD, foreground = theme.DEEP_BLUE, align_h = "center" }),
                                     k.body(s.width .. " × " .. s.height, theme.font.sm, { foreground = theme.INK, align_h = "center" }),
                                 },
                             },
@@ -153,8 +153,8 @@ local function scale_stepper(o)
             on_click = function() step(dir) end }, "paper.disc." .. id, label)
     end
     return row {
+        -- No wheel: scrolling the page past it would resize everything on screen.
         spacing = theme.spacing.xs,
-        on_wheel = function(_, steps) step(steps > 0 and 1 or -1) end,
         children = {
             disc(-1, G.less, "Smaller"),
             k.hand(string.format("%g×", math.floor(now * 1000 + 0.5) / 1000), theme.font.heading, {
@@ -166,7 +166,7 @@ local function scale_stepper(o)
 end
 
 local function screen_rows(o, lit)
-    local list = { rows.heading(o.name, { rows.caption(o.description) }) }
+    local list = { rows.heading(rows.clip(displays.label(o.name), 24), { rows.caption(o.name) }) }
     -- The last lit screen can't go off: nothing would be left to turn it back on from.
     local only = o.enabled and lit == 1
     list[#list + 1] = rows.line({ rows.label("Use this screen") }, {
