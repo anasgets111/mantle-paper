@@ -1,27 +1,22 @@
--- Displays page, read only: Mantle can't write output settings (gap 18). Screens are drawn as paper
--- rectangles arranged by position; under "More", each has the Hyprland `hl.monitor` line that would
--- set it. Night light has its own tab.
+-- Displays page: the screens drawn as paper rectangles arranged by position, then each screen's
+-- resolution, refresh rate, scale and whether it is used, set through `mantle.outputs`. A change
+-- waits on a taped note until kept, and goes back by itself otherwise. Without `mantle.outputs`
+-- the screens are listed read only. Night light has its own tab.
 local theme = require("theme")
 local k = require("lib.paper")
+local c = require("components.controls")
 local rows = require("modules.settings.rows")
+local tips = require("modules.settings.tips")
 local nightlight_page = require("modules.nightlight.page")
-local ui_state = require("lib.ui_state")
+local displays = require("modules.displays.pending")
+local G = require("modules.lock.glyphs")
 
+local outputs = mantle.outputs
 local MAP_W, MAP_H = rows.WIDTH - theme.settings.display_map_inset, rows.PITCH * 6 - theme.settings.display_map_trim
-
-local function mode_of(s)
-    local scale = s.fractional_scale or s.scale or 1
-    return string.format("%dx%d", math.floor(s.width * scale + 0.5), math.floor(s.height * scale + 0.5))
-end
+local SCALE_MIN, SCALE_MAX, SCALE_STEP = 0.5, 3, 0.25
 
 local function hz(s)
     return s.refresh > 0 and string.format("%.0f", s.refresh) or nil
-end
-
--- Field names checked against Hyprland's own `HL.MonitorSpec` stub (/usr/share/hypr/stubs).
-local function monitor_line(s)
-    return string.format('hl.monitor { output = "%s", mode = "%s%s", position = "%dx%d", scale = %s }',
-        s.name, mode_of(s), hz(s) and ("@" .. hz(s)) or "", s.x, s.y, string.format("%g", s.fractional_scale or s.scale))
 end
 
 -- Every screen scaled into one box; a screen is a sheet of card stock with its name pencilled on.
@@ -69,6 +64,7 @@ local function arrangement(screens)
     return rect { width = MAP_W, height = MAP_H, padding = { top = theme.spacing.sm }, children = sheets }
 end
 
+-- Read only, from `mantle.screens`.
 local function details(s)
     local scale = s.fractional_scale or s.scale
     local parts = { s.width .. " × " .. s.height }
@@ -79,39 +75,146 @@ local function details(s)
     return table.concat(parts, "  ·  ")
 end
 
+local function read_only()
+    return column {
+        width = "fill",
+        children = mantle.screens:map(function(screens)
+            local list = {}
+            for _, s in ipairs(screens) do
+                list[#list + 1] = rows.heading(s.name, { rows.caption(s.model ~= "" and s.model or (s.description or "")) })
+                list[#list + 1] = rows.line({ rows.label(details(s)) })
+            end
+            return list
+        end),
+    }
+end
+
+-- A change shows its note at the top of the page.
+local function set(name, settings)
+    outputs:set(name, settings)
+    scroll("settings.scroll.displays"):scroll_to(0)
+end
+
+-- "2560x1440@143.998" -> "2560x1440", 143.998
+local function split(mode)
+    local size, rate = mode:match("^(%d+x%d+)@?([%d.]*)$")
+    return size, tonumber(rate)
+end
+
+local function area(size)
+    local w, h = size:match("(%d+)x(%d+)")
+    return tonumber(w) * tonumber(h)
+end
+
+local function sizes(o)
+    local seen, list = {}, {}
+    for _, m in ipairs(o.modes) do
+        local size = split(m)
+        if size and not seen[size] then
+            seen[size] = true
+            list[#list + 1] = size
+        end
+    end
+    table.sort(list, function(a, b) return area(a) > area(b) end)
+    local options = {}
+    for i, size in ipairs(list) do options[i] = { size, (size:gsub("x", " × ")) } end
+    return options
+end
+
+-- The modes of one size, fastest first; a rate that rounds like the one before keeps its decimals.
+local function rates(o, size)
+    local list = {}
+    for _, m in ipairs(o.modes) do
+        local s, rate = split(m)
+        if s == size and rate then list[#list + 1] = { m, rate } end
+    end
+    table.sort(list, function(a, b) return a[2] > b[2] end)
+    local options, last = {}, nil
+    for i, m in ipairs(list) do
+        local label = string.format("%.0f Hz", m[2])
+        if label == last then label = string.format("%.2f Hz", m[2]) end
+        last = label
+        options[i] = { m[1], label }
+    end
+    return options
+end
+
+-- Paper discs step the scale by a quarter, from 0.5 to 3; a scale off the grid steps onto it.
+local function scale_stepper(o)
+    local now = o.scale or 1
+    local function step(dir)
+        local grid = dir > 0 and math.floor(now / SCALE_STEP + 1e-6) or math.ceil(now / SCALE_STEP - 1e-6)
+        local to = math.max(SCALE_MIN, math.min(SCALE_MAX, (grid + dir) * SCALE_STEP))
+        if math.abs(to - now) > 1e-3 then set(o.name, { scale = to }) end
+    end
+    local function disc(dir, icon, label)
+        local id = "settings.displays.scale." .. (dir > 0 and "up." or "down.") .. o.name
+        return tips.wrap(c.disc_button { id = id, icon = icon, size = theme.control.sm, seed = dir > 0 and 5 or 3, tooltip = label,
+            on_click = function() step(dir) end }, "paper.disc." .. id, label)
+    end
+    return row {
+        spacing = theme.spacing.xs,
+        on_wheel = function(_, steps) step(steps > 0 and 1 or -1) end,
+        children = {
+            disc(-1, G.less, "Smaller"),
+            k.hand(string.format("%g×", math.floor(now * 1000 + 0.5) / 1000), theme.font.heading, {
+                font_weight = theme.BOLD, width = theme.lock.duration_w, text_align = "center", align_v = "center", foreground = theme.DEEP_BLUE,
+            }),
+            disc(1, G.more, "Larger"),
+        },
+    }
+end
+
+local function screen_rows(o, lit)
+    local list = { rows.heading(o.name, { rows.caption(o.description) }) }
+    -- The last lit screen can't go off: nothing would be left to turn it back on from.
+    local only = o.enabled and lit == 1
+    list[#list + 1] = rows.line({ rows.label("Use this screen") }, {
+        only and rows.caption("the only screen on") or c.toggle {
+            id = "settings.displays.on." .. o.name,
+            value = o.enabled,
+            on_toggle = function(on) set(o.name, { enabled = on }) end,
+        },
+    })
+    if not o.enabled then return list end
+    local size = o.mode and split(o.mode)
+    list[#list + 1] = rows.line({ rows.label("Resolution") }, {
+        rows.dropdown { id = "displays.size." .. o.name, options = sizes(o), value = size, label = "Resolution",
+            on_select = function(v) set(o.name, { mode = v }) end },
+    })
+    list[#list + 1] = rows.line({ rows.label("Refresh rate") }, {
+        rows.dropdown { id = "displays.rate." .. o.name, options = size and rates(o, size) or {}, value = o.mode, label = "Refresh rate",
+            on_select = function(v) set(o.name, { mode = v }) end },
+    })
+    list[#list + 1] = rows.line({ rows.label("Scale") }, { scale_stepper(o) })
+    return list
+end
+
+-- Rebuilt only when a screen changes, not on each second of a countdown.
+local shape = outputs:map(function(s)
+    return s and rows.key(s.outputs, { "name", "enabled", "mode", "scale", "description" }) or ""
+end, "")
+
+local function controls()
+    return column {
+        width = "fill",
+        children = shape:map(function(key)
+            local s = outputs:get()
+            if key == "" or not s then return { read_only() } end
+            local list, lit = {}, displays.lit(s)
+            for _, o in ipairs(s.outputs) do
+                for _, node in ipairs(screen_rows(o, lit)) do list[#list + 1] = node end
+            end
+            return list
+        end),
+    }
+end
+
 return {
     key = "displays",
     title = "Displays",
     build = function()
         local strip, tab = rows.tabs("displays", { "Screens", "Night light" })
-        local more, more_open = rows.more("displays", "Hyprland lines", {
-            column {
-                width = "fill",
-                children = mantle.screens:map(function(screens)
-                    local list = {}
-                    for _, s in ipairs(screens) do
-                        list[#list + 1] = rect {
-                            width = "fill",
-                            height = rows.PITCH * 2,
-                            children = {
-                                k.body(monitor_line(s), theme.font.xs, {
-                                    font = "monospace", foreground = theme.DEEP_BLUE, width = "fill", wrap = "word",
-                                    line_height = rows.PITCH / theme.settings.display_hint_line_h, padding = { top = theme.spacing.hairline },
-                                }),
-                            },
-                        }
-                    end
-                    return list
-                end),
-            },
-            rows.note("Mantle can only read display settings. To change one, put its hl.monitor line "
-                .. "in Hyprland's config and reload Hyprland.", 2),
-        })
-        -- The fold-out prints Hyprland config lines, so other compositors don't get it.
-        more.visible = mantle.workspaces:map(function(w) return w.compositor == "hyprland" end, false)
-        ui_state.modal_showing("settings"):on_change(function(open)
-            if open then more_open:set(false) end
-        end)
         local screens = {
             rows.heading("Arrangement"),
             rect {
@@ -122,20 +225,12 @@ return {
                     return { arrangement(screens) }
                 end),
             },
-            column {
-                width = "fill",
-                children = mantle.screens:map(function(screens)
-                    local list = {}
-                    for _, s in ipairs(screens) do
-                        list[#list + 1] = rows.heading(s.name, {
-                            rows.caption(s.model ~= "" and s.model or (s.description or "")),
-                        })
-                        list[#list + 1] = rows.line({ rows.label(details(s)) })
-                    end
-                    return list
-                end),
+            rect {
+                visible = displays.showing,
+                padding = { left = theme.spacing.xl, bottom = theme.spacing.md },
+                children = { displays.note("settings.displays", theme.settings.display_note_w) },
             },
-            more,
+            controls(),
         }
         return { strip, rows.pane(tab, 1, screens), rows.pane(tab, 2, { nightlight_page() }) }
     end,

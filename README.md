@@ -17,9 +17,9 @@ night light and a wallpaper picker.
 ## Run
 
 Needs Mantle built from `main`, newer than v0.17.2: the shell reads every keyboard layout's name from
-`mantle.keyboard.layouts`, takes its icons from Papirus through `icon_theme`, and draws password
-letters with `mask_slots`. It runs on Hyprland and niri; night light and the
-Displays page's config lines are Hyprland-only and hide elsewhere.
+`mantle.keyboard.layouts`, takes its icons from Papirus through `icon_theme`, draws password letters
+with `mask_slots` and changes screens through `mantle.outputs`. It runs on Hyprland and niri; night
+light is Hyprland-only and hides elsewhere.
 
     ./run.sh check                    # mantle check with the bundled fonts
     ./run.sh                          # start detached on every output
