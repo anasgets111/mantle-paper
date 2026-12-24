@@ -26,8 +26,10 @@ local settings = require("modules.settings")
 local updates = require("modules.updates")
 -- Wi-Fi keys, VPN secrets and Bluetooth pairing, asked wherever you are.
 local prompts = require("modules.prompts")
+-- A note when a screen is plugged in.
+local plugged = require("modules.displays.plugged")
 
-local surfaces = { desktop.wallpaper, desktop.overview_wallpaper, desktop.cards, modal_host }
+local surfaces = { desktop.wallpaper, desktop.overview_wallpaper, desktop.cards, modal_host, plugged }
 for _, group in ipairs({ desktop, taskbar, notifications, osd, quick, lock, startmenu, settings, updates, prompts }) do
     table.move(group.surfaces, 1, #group.surfaces, #surfaces + 1, surfaces)
 end
