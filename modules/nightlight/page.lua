@@ -50,13 +50,16 @@ return function()
             rect {
                 width = "fill",
                 visible = supported:map(function(v) return not v end),
-                children = { rows.note("Night light warms the screen with hyprsunset, which works only on Hyprland.", 2) },
+                children = { rows.note("Night light needs Hyprland, niri, sway or mango.", 2) },
             },
             rect {
                 width = "fill",
                 visible = computed({ supported, installed }, function(s, i) return s and not i end),
                 children = {
-                    rows.note("Night light needs hyprsunset: sudo pacman -S hyprsunset. The switch shows up here within a minute of installing it.", 2),
+                    rows.note(nightlight.tool:map(function(tool)
+                        return "Night light needs " .. tool .. ": sudo pacman -S " .. tool
+                            .. ". The switch shows up here within a minute of installing it."
+                    end), 2),
                 },
             },
             column {

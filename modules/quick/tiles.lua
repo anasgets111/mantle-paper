@@ -282,13 +282,13 @@ return {
             tile {
                 id = "night", label = "Night light", seed = 71, tilt = -0.5,
                 icon = G.night,
-                -- Switched on but with no hyprsunset to run, nothing is warm: the tile shows off.
+                -- Switched on but with no tool to run, nothing is warm: the tile shows off.
                 on = computed({ nightlight.store.enabled, nightlight.installed }, function(v, installed)
                     return v == true and installed ~= false
                 end, false),
                 status = nightlight.status,
                 visible = nightlight.supported,
-                -- Without hyprsunset the status says so; a click looks again, in case it was just installed.
+                -- Without the tool the status says so; a click looks again, in case it was just installed.
                 on_click = function()
                     if not nightlight.installed:get() then return nightlight.recheck() end
                     nightlight.set_enabled(not nightlight.store.enabled:get())

@@ -18,8 +18,7 @@ night light and a wallpaper picker.
 
 Needs Mantle built from `main`, newer than v0.17.2: the shell reads every keyboard layout's name from
 `mantle.keyboard.layouts`, takes its icons from Papirus through `icon_theme`, draws password letters
-with `mask_slots` and changes screens through `mantle.outputs`. It runs on Hyprland and niri; night
-light is Hyprland-only and hides elsewhere.
+with `mask_slots` and changes screens through `mantle.outputs`. It runs on Hyprland and niri.
 
     ./run.sh check                    # mantle check with the bundled fonts
     ./run.sh                          # start detached on every output
@@ -33,7 +32,7 @@ login session (Hyprland `exec-once`), so `$XDG_SESSION_ID` is set and the polkit
 
 | Feature | Needs |
 | --- | --- |
-| Night light | `hyprsunset` (Hyprland only) |
+| Night light | `gammastep`, or `hyprsunset` on Hyprland |
 | Screen recording | `gpu-screen-recorder`, `slurp` for a region |
 | Default terminal | `xdg-terminal-exec` |
 | App icons | Papirus icon theme |
