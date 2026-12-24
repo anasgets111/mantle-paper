@@ -1,6 +1,7 @@
 -- A password written on a ruled line, for the lock cover and the polkit note. Ported from
 -- ~/.config/mantle/components/password_prompt.lua: the keys go to `secure_submit` and never reach
--- Lua; a failure shakes the line like a pencil scribble and writes the error in red marker.
+-- Lua, and each one draws a joined-up pencil scribble through `mask_slots`; a failure shakes the
+-- line and writes the error in red marker.
 --
 -- opts = { id, capability = "lock"|"polkit", source? (signal, default mantle[capability]),
 --          preview? (no secure field: a picture of one), width?, idle?, status? fn(state) -> text?,
@@ -22,6 +23,34 @@ local ERROR_TEXT = {
     ["authentication failed"] = "Wrong password, try again",
     ["too many attempts"] = "Too many tries, wait a little",
 }
+
+-- One letter of cursive scribble per slot: a loop of varying height and lean whose tails meet the
+-- next slot's at the same height, so a typed password reads as one joined-up pencil word.
+local SW, SH = theme.lock.scribble_w, theme.lock.scribble_h
+local function scribble(index)
+    local r = k.rng(index * 7919 + 104729)
+    r()
+    local base, join = SH - 1, SH - 5
+    -- Mostly low "e" loops, now and then a tall "l".
+    local top = r() < 0.3 and 2 + r() * 3 or SH * 0.4 + r() * SH * 0.15
+    local lean, wide = (r() - 0.5) * SW * 0.3, 0.8 + r() * 0.3
+    return k.stroke_path(SW, SH, {
+        { op = "M", points = { 0, join } },
+        { op = "C", points = { SW * 0.4, join, SW * wide + lean, top + 4, SW * 0.55 + lean, top } },
+        { op = "C", points = { SW * (1.05 - wide) + lean, top + 2, SW * 0.2, base, SW * 0.55, base } },
+        { op = "Q", points = { SW * 0.8, base, SW, join } },
+    }, theme.INK, 1.5)
+end
+
+-- The caret: a short blue pencil tick, slanted like the writing, blinking.
+local function caret()
+    local tick = k.stroke_path(SW, SH, {
+        { op = "M", points = { SW * 0.4, SH - 1 } },
+        { op = "L", points = { SW * 0.6, 3 } },
+    }, theme.BLUE, 2)
+    tick.animate = { opacity = { duration = 1000, keyframes = { 1, 1, 0.15, 1 }, loops = "infinite" } }
+    return tick
+end
 
 -- Failures per source, counted where an attempt ends with an error. The count is the shake's
 -- `run`: a new value replays the keyframes. It drops to 0 when the prompt closes, so a field built
@@ -52,11 +81,12 @@ return function(opts)
     end, false)
     local fails = failure_count(source, (opts.preview and "preview." or "") .. opts.capability)
 
-    -- PAM's own question when it is not the usual "Password:", e.g. a verification code.
-    local placeholder = source:map(function(s)
-        local asked = s and s.prompt and util.trim(s.prompt.text):gsub(":$", "") or ""
-        return (asked == "" or asked:lower() == "password") and "password" or asked:lower()
-    end, "password")
+    -- PAM's own question when it is not the usual "Password:", e.g. a verification code. The scribbles
+    -- leave no placeholder, so it goes on the line under the field.
+    local function asked(s)
+        local text = s and s.prompt and util.trim(s.prompt.text):gsub(":$", "") or ""
+        return (text == "" or text:lower() == "password") and "" or text:lower()
+    end
 
     local feedback = source:map(function(s)
         local status = opts.status and opts.status(s)
@@ -66,22 +96,35 @@ return function(opts)
         if err ~= "" then return ERROR_TEXT[err] or err end
         local notes = s and s.messages or {}
         if #notes > 0 then return notes[#notes].text end
-        return opts.idle or ""
+        local question = asked(s)
+        return question ~= "" and question or opts.idle or ""
     end, opts.idle or "")
 
+    -- Room for the submit disc beside it, when there is one.
+    local FW = opts.submit_disc == false and W or W - theme.lock.password_submit_inset
     local field = controls.field {
         id = opts.id,
-        -- Room for the submit disc beside it, when there is one.
-        width = opts.submit_disc == false and W or W - theme.lock.password_submit_inset,
+        width = FW,
         size = theme.font.banner,
-        placeholder = placeholder,
-        accessible_name = "Password",
-        placeholder_color = theme.INK_SOFT,
-        mask_character = "\u{2022}",
+        accessible_name = source:map(function(s) return asked(s) ~= "" and asked(s) or "Password" end, "Password"),
         on_cancel = opts.on_cancel,
         secure_submit = not opts.preview and { capability = opts.capability, action = "authenticate" } or nil,
+        mask_slots = not opts.preview and {
+            max = math.floor(FW / SW),
+            layout = row { height = "fill", align_v = "end", translate = { y = theme.spacing.xs } },
+            fade = 120,
+            empty = function() return rect { width = SW, height = SH } end,
+            filled = scribble,
+            cursor = caret,
+        } or nil,
         masked = source:map(function(s) return not (s and s.prompt and s.prompt.echo) end, true),
     }
+    if opts.preview then
+        -- No secure field to type into: a picture of a few letters written.
+        local word = {}
+        for i = 1, 7 do word[i] = scribble(i) end
+        table.insert(field.children, row { align_v = "end", padding = { bottom = theme.spacing.roomy }, children = word })
+    end
 
     local submit = controls.disc_button {
         id = opts.id .. ".go",

@@ -396,6 +396,7 @@ theme.lock = {
     password_shake_right = s(11),
     password_submit_inset = s(52),
     password_w = s(360),
+    scribble_w = s(15), scribble_h = s(26),
     polkit_button_w = s(120),
     polkit_pad_left = s(30),
     polkit_pad_right = s(28),
