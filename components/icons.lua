@@ -36,25 +36,6 @@ local function turn(name)
     return (hash(name) % 81 - 40) / 10
 end
 
--- App art comes from Papirus whatever the system icon theme is: its flat, outlined shapes take the
--- comic ink well. The theme is read from GTK settings, so the shell resolves Papirus files itself
--- from one listing of the apps directory; a name Papirus lacks goes to the theme as before.
-local PAPIRUS = "/usr/share/icons/Papirus/64x64/apps/"
-local papirus = {}
-local papirus_listed = state("icons.papirus_listed", 0)
-process.capture("ls", { PAPIRUS }, function(out)
-    for line in (out or ""):gmatch("[^\n]+") do
-        local base = line:match("^(.+)%.svg$")
-        if base then papirus[base] = true end
-    end
-    papirus_listed:set(papirus_listed:get() + 1)
-end)
-
-local function art(name)
-    if name == nil or name == "" or name:find("/", 1, true) or not papirus[name] then return name end
-    return PAPIRUS .. name .. ".svg"
-end
-
 local COMIC = k.DIR .. "/components/comic.frag"
 
 -- Line and wobble shrink with the icon: 1.5 px and 0.6 px at 40 px and up.
@@ -71,8 +52,8 @@ local function comic(name, size)
     }
 end
 
---- An app icon cut out as a sticker. `name`: a theme name or an image path, plain or a signal;
---- a name Papirus draws uses Papirus's art. opts: `size`, `rotate` (degrees, default derived from
+--- An app icon cut out as a sticker. `name`: a theme name or an image path, plain or a signal.
+--- opts: `size`, `rotate` (degrees, default derived from
 --- the name), `comic` (default true: the ink finish of components/comic.frag).
 --- The box is `size + 2 * pad` square, pad = `M.sticker_pad(size)`; the drop shadow reaches
 --- about 8 px further right and down, so give a clipping parent that much room.
@@ -94,9 +75,7 @@ function M.sticker(name, size, opts)
                 rotate = opts.rotate or util.lift(name, turn),
                 children = {
                     icon {
-                        name = type(name) == "userdata"
-                            and computed({ papirus_listed, name }, function(_, n) return art(n) end)
-                            or papirus_listed:map(function() return art(name) end),
+                        name = name,
                         size = size,
                         -- The shader runs before the node's shadows, so the cut is cast from the inked art.
                         effect = ink,

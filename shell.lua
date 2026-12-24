@@ -8,6 +8,8 @@
 -- Bind every `require` to a local: in a table constructor it expands its second return value.
 -- Read once at startup: a change here needs a shell restart. `k.body` names Kalam itself.
 fonts { "Kalam", "Noto Sans", "Noto Color Emoji" }
+-- App art from Papirus whatever the desktop's theme: its flat, outlined shapes take the comic ink well.
+icon_theme("Papirus")
 
 local desktop = require("modules.desktop")
 local taskbar = require("modules.taskbar")
