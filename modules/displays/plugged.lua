@@ -171,6 +171,7 @@ local function choices(name, output)
             children = {
                 button("laptop", "Laptop only", nil, function() use({ lname }, name) end),
                 controls.link { id = "displays.plugged.more." .. output, label = "More…", on_click = function()
+                    displays.picked:set(name)
                     close()
                     settings.open("displays", 1)
                 end },

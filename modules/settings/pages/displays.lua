@@ -1,7 +1,8 @@
--- Displays page: two or more screens drawn as paper rectangles arranged by position, then each screen's
--- resolution, refresh rate, scale and whether it is used, set through `mantle.outputs`. A change
--- waits on a taped note until kept, and goes back by itself otherwise. Without `mantle.outputs`
--- the screens are listed read only. Night light has its own tab.
+-- Displays page: with two or more screens, a sheet per screen to pick from, left to right as they
+-- stand; under it the picked screen's resolution, refresh rate, scale and whether it is used, set
+-- through `mantle.outputs`. One screen's settings at a time, so the page never scrolls. A change waits
+-- on a taped note until kept, and goes back by itself otherwise. Without `mantle.outputs` the screens
+-- are listed read only. Night light has its own tab.
 local theme = require("theme")
 local k = require("lib.paper")
 local c = require("components.controls")
@@ -12,56 +13,10 @@ local displays = require("modules.displays.pending")
 local G = require("modules.lock.glyphs")
 
 local outputs = mantle.outputs
-local MAP_W, MAP_H = rows.WIDTH - theme.settings.display_map_inset, rows.PITCH * 6 - theme.settings.display_map_trim
 local SCALE_MIN, SCALE_MAX, SCALE_STEP = 0.5, 3, 0.25
 
 local function hz(s)
     return s.refresh > 0 and string.format("%.0f", s.refresh) or nil
-end
-
--- Every screen scaled into one box; a screen is a sheet of card stock with its name pencilled on.
-local function arrangement(screens)
-    local x0, y0, x1, y1 = math.huge, math.huge, -math.huge, -math.huge
-    for _, s in ipairs(screens) do
-        x0, y0 = math.min(x0, s.x), math.min(y0, s.y)
-        x1, y1 = math.max(x1, s.x + s.width), math.max(y1, s.y + s.height)
-    end
-    local f = math.min((MAP_W - theme.settings.display_min_size) / (x1 - x0), (MAP_H - theme.settings.display_scale_inset) / (y1 - y0))
-    local ox = (MAP_W - (x1 - x0) * f) / 2
-    local oy = (MAP_H - (y1 - y0) * f) / 2
-    local sheets = {}
-    for i, s in ipairs(screens) do
-        local w, h = math.floor(s.width * f), math.floor(s.height * f)
-        sheets[i] = rect {
-            padding = { left = math.floor(ox + (s.x - x0) * f), top = math.floor(oy + (s.y - y0) * f) },
-            children = {
-                rect {
-                    rotate = (i % 2 == 0) and 0.8 or -0.6,
-                    children = {
-                        k.sheet {
-                            width = w,
-                            height = h,
-                            seed = 300 + i,
-                            depth = theme.paper.control_tear,
-                            color = i % 2 == 1 and theme.CARD_BLUE or theme.CARD,
-                            shadows = theme.SHADOW.rest,
-                            child = column {
-                                align_h = "center",
-                                align_v = "center",
-                                spacing = 0,
-                                children = {
-                                    k.hand(rows.clip(displays.label(s.name), 14), theme.font.title, { font_weight = theme.BOLD, foreground = theme.DEEP_BLUE, align_h = "center" }),
-                                    k.body(s.width .. " × " .. s.height, theme.font.sm, { foreground = theme.INK, align_h = "center" }),
-                                },
-                            },
-                        },
-                        k.tape { width = theme.settings.display_tape_w, height = theme.control.check, rotate = i % 2 == 0 and -3 or 2.5, seed = 40 + i },
-                    },
-                },
-            },
-        }
-    end
-    return rect { width = MAP_W, height = MAP_H, padding = { top = theme.spacing.sm }, children = sheets }
 end
 
 -- Read only, from `mantle.screens`.
@@ -196,17 +151,88 @@ local shape = outputs:map(function(s)
     return s and rows.key(s.outputs, { "name", "enabled", "mode", "scale", "description" }) or ""
 end, "")
 
+-- Every connected screen, left to right as they stand; the ones turned off come last.
+local function ordered()
+    local x, list = {}, {}
+    for _, s in ipairs(mantle.screens:get() or {}) do x[s.name] = s.x end
+    for i, o in ipairs((outputs:get() or {}).outputs or {}) do list[i] = o end
+    table.sort(list, function(a, b)
+        local ax, bx = x[a.name] or math.huge, x[b.name] or math.huge
+        if ax ~= bx then return ax < bx end
+        return a.name < b.name
+    end)
+    return list
+end
+
+local function picked_of(list, name)
+    for _, o in ipairs(list) do
+        if o.name == name then return o end
+    end
+    return list[1]
+end
+
+-- One screen to pick: the picked one is blue, one turned off says so.
+local function tile(o, i, n, on)
+    local gap = theme.spacing.roomy
+    local w = math.min(theme.settings.display_tile_w, math.floor((rows.WIDTH - theme.spacing.xl) / n) - gap)
+    local over = hover("settings.displays.tile." .. o.name)
+    local size = o.enabled and o.mode and split(o.mode)
+    return rect {
+        hover = over,
+        cursor = "pointer",
+        accessible_name = displays.label(o.name),
+        on_click = function() displays.picked:set(o.name) end,
+        children = {
+            rect {
+                rotate = i % 2 == 0 and 0.8 or -0.6,
+                translate = over:map(function(v) return { x = 0, y = v and not on and -3 or 0 } end),
+                animate = { translate = { duration = 140, easing = "out_cubic" } },
+                children = {
+                    k.sheet {
+                        width = w,
+                        height = theme.settings.display_tile_h,
+                        seed = 300 + i,
+                        depth = theme.paper.control_tear,
+                        color = on and theme.CARD_BLUE or theme.CARD,
+                        shadows = theme.SHADOW.rest,
+                        child = column {
+                            align_h = "center",
+                            align_v = "center",
+                            spacing = 0,
+                            children = {
+                                k.hand(rows.clip(displays.label(o.name), 14), theme.font.title, {
+                                    font_weight = theme.BOLD, foreground = on and theme.DEEP_BLUE or theme.INK_SOFT, align_h = "center",
+                                }),
+                                k.body(size and (size:gsub("x", " × ")) or "off", theme.font.sm, { foreground = theme.INK_SOFT, align_h = "center" }),
+                            },
+                        },
+                    },
+                    k.tape { width = theme.settings.display_tape_w, height = theme.control.check, rotate = i % 2 == 0 and -3 or 2.5, seed = 40 + i },
+                },
+            },
+        },
+    }
+end
+
 local function controls()
     return column {
         width = "fill",
-        children = shape:map(function(key)
-            local s = outputs:get()
-            if key == "" or not s then return { read_only() } end
-            local list, lit = {}, displays.lit(s)
-            for _, o in ipairs(s.outputs) do
-                for _, node in ipairs(screen_rows(o, lit)) do list[#list + 1] = node end
-            end
-            return list
+        children = computed({ shape, displays.picked, mantle.screens }, function(key, name)
+            if key == "" then return { read_only() } end
+            local list = ordered()
+            local chosen = picked_of(list, name)
+            local out = screen_rows(chosen, displays.lit(outputs:get()))
+            if #list == 1 then return out end
+            local tiles = {}
+            for i, o in ipairs(list) do tiles[i] = tile(o, i, #list, o == chosen) end
+            table.insert(out, 1, row {
+                align_h = "center",
+                height = rows.PITCH * 5,
+                spacing = theme.spacing.roomy,
+                padding = { top = rows.PITCH },
+                children = tiles,
+            })
+            return out
         end),
     }
 end
@@ -218,24 +244,6 @@ return {
     cover = function() return displays.note("settings.displays", theme.settings.display_note_w) end,
     build = function()
         local strip, tab = rows.tabs("displays", { "Screens", "Night light" })
-        local screens = {
-            -- One screen has no arrangement, and its settings fit without scrolling.
-            column {
-                width = "fill",
-                visible = mantle.screens:map(function(screens) return #screens > 1 end, false),
-                children = {
-                    rows.heading("Arrangement"),
-                    rect {
-                        width = "fill",
-                        height = MAP_H + theme.settings.display_footer_h,
-                        children = mantle.screens:map(function(screens)
-                            return #screens > 1 and { arrangement(screens) } or {}
-                        end),
-                    },
-                },
-            },
-            controls(),
-        }
-        return { strip, rows.pane(tab, 1, screens), rows.pane(tab, 2, { nightlight_page() }) }
+        return { strip, rows.pane(tab, 1, { controls() }), rows.pane(tab, 2, { nightlight_page() }) }
     end,
 }

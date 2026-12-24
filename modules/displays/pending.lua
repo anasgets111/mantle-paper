@@ -7,6 +7,9 @@ local controls = require("components.controls")
 local outputs = mantle.outputs
 local M = {}
 
+-- The screen whose settings the Displays page shows; the first one until picked.
+M.picked = state("settings.displays.picked", "")
+
 --- How many screens are on in an `OutputsState`.
 function M.lit(state)
     local n = 0
