@@ -1,5 +1,5 @@
 -- Screen changes through `mantle.outputs`, shared by the Displays page and the plug-in note: the taped
--- note a change waits on (countdown, Keep, Undo, the last error) and which screens are lit.
+-- note a change waits on (countdown, Keep, Undo, or the last error and OK) and which screens are lit.
 local theme = require("theme")
 local k = require("lib.paper")
 local controls = require("components.controls")
@@ -61,6 +61,12 @@ function M.note(id, width, on_keep)
                             foreground = theme.DEEP_RED, width = "fill", wrap = "word",
                             visible = outputs:map(function(s) return s ~= nil and s.error ~= nil end, false),
                         }),
+                        rect {
+                            align_h = "end",
+                            visible = waiting:map(function(on) return not on end),
+                            -- With nothing pending, `revert` only clears the error.
+                            children = { controls.button { id = id .. ".ok", label = "OK", on_click = function() outputs:revert() end } },
+                        },
                         row {
                             align_h = "end",
                             spacing = theme.spacing.roomy,

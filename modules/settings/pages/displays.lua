@@ -89,10 +89,9 @@ local function read_only()
     }
 end
 
--- A change shows its note at the top of the page.
+-- One change at a time: the cover stops the pointer until it is kept or undone, this the keyboard.
 local function set(name, settings)
-    outputs:set(name, settings)
-    scroll("settings.scroll.displays"):scroll_to(0)
+    if not displays.showing:get() then outputs:set(name, settings) end
 end
 
 -- "2560x1440@143.998" -> "2560x1440", 143.998
@@ -213,6 +212,8 @@ end
 return {
     key = "displays",
     title = "Displays",
+    covered = displays.showing,
+    cover = function() return displays.note("settings.displays", theme.settings.display_note_w) end,
     build = function()
         local strip, tab = rows.tabs("displays", { "Screens", "Night light" })
         local screens = {
@@ -224,11 +225,6 @@ return {
                     if #screens == 0 then return { rows.note("No screens reported yet.") } end
                     return { arrangement(screens) }
                 end),
-            },
-            rect {
-                visible = displays.showing,
-                padding = { left = theme.spacing.xl, bottom = theme.spacing.md },
-                children = { displays.note("settings.displays", theme.settings.display_note_w) },
             },
             controls(),
         }

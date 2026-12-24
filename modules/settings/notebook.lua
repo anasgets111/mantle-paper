@@ -162,7 +162,9 @@ local function fade_mask(h)
 end
 
 -- A page that opens with an in-page tab strip (`rows.tabs`) keeps it pinned above the rows that
--- scroll, and the scrolling part is that much shorter.
+-- scroll, and the scrolling part is that much shorter. A page with `cover` (a builder) and `covered`
+-- (a signal) lays that node over the middle of the card while `covered`: the rows fade and take no
+-- pointer until it is answered, wherever they are scrolled.
 local function card(p, page)
     local body = p.build()
     local header = rows.strips[body[1]] and table.remove(body, 1)
@@ -173,6 +175,8 @@ local function card(p, page)
         max_height = viewport,
         scroll = scroll("settings.scroll." .. p.key),
         mask = fade_mask(viewport),
+        opacity = p.covered and p.covered:map(function(on) return on and 0.35 or 1 end) or nil,
+        animate = p.covered and { opacity = { duration = 160, easing = "out_cubic" } } or nil,
         children = {
             -- Index-card rules behind the rows, scrolling with them: every row is a
             -- whole number of pitches, so each sits on one.
@@ -216,6 +220,15 @@ local function card(p, page)
             },
             k.tape { width = theme.settings.card_tape_w, height = theme.control.check, align_h = "start", translate = { x = theme.spacing.section, y = -theme.settings.card_tape_lift }, rotate = -3, seed = #p.key },
             k.tape { width = theme.settings.card_tape_w, height = theme.control.check, align_h = "end", translate = { x = -theme.spacing.section, y = -theme.settings.card_tape_lift }, rotate = 2.5, seed = #p.key + 9 },
+            p.cover and rect {
+                visible = p.covered,
+                width = "fill",
+                height = "fill",
+                cursor = "default",
+                on_click = function() end,
+                on_wheel = function() end,
+                children = { rect { align_h = "center", align_v = "center", children = { p.cover() } } },
+            } or nil,
         },
     }
 end
