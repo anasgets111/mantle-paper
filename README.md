@@ -16,8 +16,8 @@ night light and a wallpaper picker.
 
 ## Run
 
-Needs Mantle built from `main`: the shell draws with path features (`taper_start`, `stroke_dash`,
-`fit = "tile"`, shape holes) newer than v0.15.0. It runs on Hyprland and niri; night light and the
+Needs Mantle built from `main`, newer than v0.17.2: the shell reads every keyboard layout's name from
+`mantle.keyboard.layouts`. It runs on Hyprland and niri; night light and the
 Displays page's config lines are Hyprland-only and hide elsewhere.
 
     ./run.sh check                    # mantle check with the bundled fonts

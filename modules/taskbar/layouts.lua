@@ -1,6 +1,5 @@
 -- Keyboard layout: the active layout's short code ("EN", "AR") left of the status group, shown
--- only with two or more layouts. Click or wheel cycles; right-click lists them by name. Names and
--- codes come from `lib/layouts.lua`.
+-- only with two or more layouts. Click or wheel cycles; right-click lists them by name.
 local theme = require("theme")
 local k = require("lib.paper")
 local icons = require("modules.taskbar.icons")
@@ -14,9 +13,8 @@ local data = require("lib.layouts")
 
 local multi = kbd:map(function(s) return (s.layout_count or 0) >= 2 end, false)
 
-local code = computed({ kbd, data.shorts }, function(s, map)
-    local name = s and s.active_layout or ""
-    return map[name] or (name:gsub("[^%a]", ""):sub(1, 2)):upper()
+local code = kbd:map(function(s)
+    return (s.active_layout_short or s.active_layout:gsub("[^%a]", ""):sub(1, 2)):upper()
 end, "")
 
 local function cycle(step)

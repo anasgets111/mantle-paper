@@ -1,6 +1,5 @@
--- Keyboard page: the configured layouts, by name, and the lock keys. Names come from
--- `mantle.keyboard`, which names only the active layout, so the taskbar's list fills in as each
--- layout becomes active. Layouts are added in the compositor's input config.
+-- Keyboard page: the configured layouts, by name, and the lock keys. Layouts are added in the
+-- compositor's input config.
 local theme = require("theme")
 local k = require("lib.paper")
 local c = require("components.controls")
@@ -10,11 +9,12 @@ local layouts = require("lib.layouts")
 local kbd = mantle.keyboard
 
 local function layout_rows()
+    local none = { rows.note("No keyboard layouts reported yet.") }
     return column {
         width = "fill",
-        children = computed({ kbd, layouts.seen }, function()
+        children = kbd:map(function()
             local list = layouts.list()
-            if #list == 0 then return { rows.note("No keyboard layouts reported yet.") } end
+            if #list == 0 then return none end
             local options = {}
             for i, l in ipairs(list) do options[i] = { i - 1, l.name } end
             return {
@@ -28,7 +28,7 @@ local function layout_rows()
                     }, #options
                 ),
             }
-        end),
+        end, none),
     }
 end
 
