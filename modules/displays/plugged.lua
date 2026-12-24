@@ -1,8 +1,8 @@
 -- A sticky note when a screen is plugged into a laptop while the shell runs: use both, only the new
 -- one, only the laptop, or the Displays page. A choice waits on the shared Keep / Undo note. The note
 -- sits at the top of the laptop panel, or of whichever screen is still on. It never takes the keyboard,
--- so a plug-in can't steal typing; its disc closes it. A screen kept on gets its settings from Mantle
--- and no note; one kept off asks again, or it would stay dark without a word.
+-- so a plug-in can't steal typing; its disc closes it. Every plug-in asks, kept settings or not: what
+-- suits a lecture hall's projector doesn't suit the TV at home.
 local theme = require("theme")
 local k = require("lib.paper")
 local controls = require("components.controls")
@@ -33,13 +33,11 @@ local function laptop_of(s)
 end
 
 --- The screen to ask about after a push, or nil: one connected since `before` (nil at start and
---- reload), not kept on, beside a laptop panel.
+--- reload), beside a laptop panel.
 local function offer(now, before)
     if not before or not now or not laptop_of(now) then return nil end
     for _, o in ipairs(now.outputs) do
-        if not find(before, o.name) and not displays.is_laptop(o.name) and (o.saved == nil or o.saved.enabled == false) then
-            return o.name
-        end
+        if not find(before, o.name) and not displays.is_laptop(o.name) then return o.name end
     end
 end
 
@@ -163,12 +161,7 @@ local function choices(name, output)
             spacing = theme.spacing.roomy,
             children = {
                 button("both", "Use both", "primary", function()
-                    -- Both on already: nothing to wait for, so keep at once and stop asking for this screen.
-                    if not use({ lname, name }) then
-                        keeping = true
-                        outputs:set(name, { enabled = true })
-                        outputs:keep()
-                    end
+                    if not use({ lname, name }) then close() end
                 end),
                 button("new", (projector and "Projector" or rows.clip(displays.label(name), 10)) .. " only", nil, function() use({ name }, lname) end),
             },
