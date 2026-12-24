@@ -1,4 +1,4 @@
--- Displays page: the screens drawn as paper rectangles arranged by position, then each screen's
+-- Displays page: two or more screens drawn as paper rectangles arranged by position, then each screen's
 -- resolution, refresh rate, scale and whether it is used, set through `mantle.outputs`. A change
 -- waits on a taped note until kept, and goes back by itself otherwise. Without `mantle.outputs`
 -- the screens are listed read only. Night light has its own tab.
@@ -168,13 +168,15 @@ local function screen_rows(o, lit)
     local list = { rows.heading(rows.clip(displays.label(o.name), 24), { rows.caption(o.name) }) }
     -- The last lit screen can't go off: nothing would be left to turn it back on from.
     local only = o.enabled and lit == 1
-    list[#list + 1] = rows.line({ rows.label("Use this screen") }, {
-        only and rows.caption("the only screen on") or c.toggle {
-            id = "settings.displays.on." .. o.name,
-            value = o.enabled,
-            on_toggle = function(on) set(o.name, { enabled = on }) end,
-        },
-    })
+    if not only then
+        list[#list + 1] = rows.line({ rows.label("Use this screen") }, {
+            c.toggle {
+                id = "settings.displays.on." .. o.name,
+                value = o.enabled,
+                on_toggle = function(on) set(o.name, { enabled = on }) end,
+            },
+        })
+    end
     if not o.enabled then return list end
     local size = o.mode and split(o.mode)
     list[#list + 1] = rows.line({ rows.label("Resolution") }, {
@@ -217,14 +219,20 @@ return {
     build = function()
         local strip, tab = rows.tabs("displays", { "Screens", "Night light" })
         local screens = {
-            rows.heading("Arrangement"),
-            rect {
+            -- One screen has no arrangement, and its settings fit without scrolling.
+            column {
                 width = "fill",
-                height = MAP_H + theme.settings.display_footer_h,
-                children = mantle.screens:map(function(screens)
-                    if #screens == 0 then return { rows.note("No screens reported yet.") } end
-                    return { arrangement(screens) }
-                end),
+                visible = mantle.screens:map(function(screens) return #screens > 1 end, false),
+                children = {
+                    rows.heading("Arrangement"),
+                    rect {
+                        width = "fill",
+                        height = MAP_H + theme.settings.display_footer_h,
+                        children = mantle.screens:map(function(screens)
+                            return #screens > 1 and { arrangement(screens) } or {}
+                        end),
+                    },
+                },
             },
             controls(),
         }
