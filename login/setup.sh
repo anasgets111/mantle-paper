@@ -55,6 +55,7 @@ switch_over() {
             [ ! -L "$unit" ] || systemctl disable "${unit##*/}"
         done
         pacman -Rns --noconfirm ly
+        rm -rf /etc/ly # the last login, which Ly wrote itself
     fi
 }
 
