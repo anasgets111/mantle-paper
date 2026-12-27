@@ -1,0 +1,23 @@
+#!/bin/sh
+# greetd runs this as the greeter account. The login screen needs a compositor: the first one installed
+# here, or the one named as an argument in `config.toml`. Each config ends its compositor with Mantle.
+# To add one, give it a config that runs `$MANTLE_LOGIN` and then quits, and a line in `run`.
+MANTLE_LOGIN="/usr/local/lib/mantle-greeter/mantle -c /etc/greetd/mantle"
+# The bundled fonts, as `run.sh` does for the desktop shell.
+FONTCONFIG_FILE=/etc/greetd/mantle/fonts.conf
+# Data the desktop shell keeps current (`lib/login_picture.lua`); `synced.lua` checks it.
+PAPER_LOGIN=$(head -c 4096 /var/lib/paper-login/picture.json 2>/dev/null)
+export MANTLE_LOGIN FONTCONFIG_FILE PAPER_LOGIN
+
+run() {
+    command -v "$1" >/dev/null || return 0
+    echo "login screen: starting $1"
+    case $1 in
+        niri) exec niri --config /etc/greetd/niri.kdl ;;
+        Hyprland) exec Hyprland --config /etc/greetd/hyprland.lua ;;
+    esac
+}
+
+for compositor in "$@" niri Hyprland; do run "$compositor"; done
+echo "login screen: install niri or hyprland" >&2
+exit 1

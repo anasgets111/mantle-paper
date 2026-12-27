@@ -587,6 +587,16 @@ function M.doodle(name, size, color)
     }
 end
 
+-- Held at a charge limit or full still means plugged in, so it keeps the plug's bolt.
+local PLUGGED = { charging = true, pending_charge = true, fully_charged = true }
+
+--- The doodle for `mantle.battery`'s state.
+function M.battery_name(b)
+    if not b or not b.present then return "battery-0" end
+    if PLUGGED[b.state] then return "battery-charging" end
+    return "battery-" .. math.max(0, math.min(4, math.floor((b.percent + 12) / 25)))
+end
+
 -- Freedesktop symbolic names to doodles. Battery and wifi levels are matched by pattern below.
 local SYMBOLIC = {
     ["network-wireless"] = "wifi-4",

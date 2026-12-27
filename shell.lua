@@ -11,6 +11,7 @@ fonts { "Kalam", "Noto Sans", "Noto Color Emoji" }
 -- App art from Papirus whatever the desktop's theme: its flat, outlined shapes take the comic ink well.
 icon_theme("Papirus")
 
+require("lib.login_picture")
 local desktop = require("modules.desktop")
 local taskbar = require("modules.taskbar")
 local modal_host = require("modules.modal_host")

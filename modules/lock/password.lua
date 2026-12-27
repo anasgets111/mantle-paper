@@ -1,11 +1,11 @@
--- A password written on a ruled line, for the lock cover and the polkit note. Ported from
+-- A password written on a ruled line, for the lock and login covers and the polkit note. Ported from
 -- ~/.config/mantle/components/password_prompt.lua: the keys go to `secure_submit` and never reach
 -- Lua, and each one draws a joined-up pencil scribble through `mask_slots`; a failure shakes the
 -- line and writes the error in red marker.
 --
--- opts = { id, capability = "lock"|"polkit", source? (signal, default mantle[capability]),
+-- opts = { id, capability = "lock"|"polkit"|"greeter", source? (signal, default mantle[capability]),
 --          preview? (no secure field: a picture of one), width?, idle?, status? fn(state) -> text?,
---          on_cancel?, submit_disc? (false: the caller has its own labelled submit) }
+--          on_cancel?, submit_label? (the disc's name, "Unlock"), submit_disc? (false: the caller has its own labelled submit) }
 local theme = require("theme")
 local k = require("lib.paper")
 local icons = require("components.icons")
@@ -52,16 +52,21 @@ local function caret()
     return tick
 end
 
+-- Reading a field a capability does not have raises: only `mantle.lock` has `unlocking`, and
+-- `mantle.greeter`, whose screen always shows, has no `active`.
+local function unlocking(s, capability) return capability == "lock" and s.unlocking == true end
+local function shown(s, capability) return capability == "greeter" or s.active end
+
 -- Failures per source, counted where an attempt ends with an error. The count is the shake's
 -- `run`: a new value replays the keyframes. It drops to 0 when the prompt closes, so a field built
 -- for the next lock or polkit prompt does not shake on arrival. (A `pulse` built inside the
 -- preview's `util.lift` callback was seen not to fire, so the edge is caught with `on_change`.)
 local failures = {}
-local function failure_count(source, key)
+local function failure_count(source, key, capability)
     if failures[key] == nil then
         local count = state("lock.failures." .. key, 0)
         source:on_change(function(now, before)
-            if not now.active then
+            if not shown(now, capability) then
                 count:set(0)
             elseif before and before.authenticating and not now.authenticating and (now.error or "") ~= "" then
                 count:set(count:get() + 1)
@@ -75,11 +80,11 @@ end
 return function(opts)
     local source = opts.source or mantle[opts.capability]
     local W = opts.width or theme.lock.password_w
-    local busy = source:map(function(s) return s ~= nil and (s.authenticating or s.unlocking == true) end, false)
+    local busy = source:map(function(s) return s ~= nil and (s.authenticating or unlocking(s, opts.capability)) end, false)
     local failed = source:map(function(s)
-        return s ~= nil and s.active and not s.authenticating and not s.unlocking and (s.error or "") ~= ""
+        return s ~= nil and shown(s, opts.capability) and not s.authenticating and not unlocking(s, opts.capability) and (s.error or "") ~= ""
     end, false)
-    local fails = failure_count(source, (opts.preview and "preview." or "") .. opts.capability)
+    local fails = failure_count(source, (opts.preview and "preview." or "") .. opts.capability, opts.capability)
 
     -- PAM's own question when it is not the usual "Password:", e.g. a verification code. The scribbles
     -- leave no placeholder, so it goes on the line under the field.
@@ -93,10 +98,14 @@ return function(opts)
         if status then return status end
         if s and s.authenticating then return "checking\u{2026}" end
         local err = s and s.error or ""
-        if err ~= "" then return ERROR_TEXT[err] or err end
+        local notes = s and s.messages or {}
+        if err ~= "" then
+            err = ERROR_TEXT[err] or err
+            -- What PAM said before the first question, such as a lockout, explains a login's error.
+            return opts.capability == "greeter" and #notes > 0 and notes[#notes].text .. "\n" .. err or err
+        end
         local question = asked(s)
         if question ~= "" then return question end
-        local notes = s and s.messages or {}
         return #notes > 0 and notes[#notes].text or opts.idle or ""
     end, opts.idle or "")
 
@@ -131,7 +140,7 @@ return function(opts)
         icon = G.submit,
         size = theme.control.md,
         seed = 77,
-        tooltip = "Unlock",
+        tooltip = opts.submit_label or "Unlock",
     }
     submit.submits_secure = busy:map(function(b) return not b and not opts.preview end, not opts.preview)
     submit.opacity = util.choose(busy, 0.5, 1)

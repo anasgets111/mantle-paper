@@ -25,6 +25,7 @@ with `mask_slots` and changes screens through `mantle.outputs`. It runs on Hyprl
     PAPER_OUTPUT=DP-1 ./run.sh        # one output only
     ./run.sh update                   # pull the latest version if it passes the check
     ./run.sh autoupdate               # do that daily with a systemd user timer
+    ./run.sh login                    # one time: use the paper login screen, and remove Ly
     mantle stop --pid <pid>
 
 `run.sh` points fontconfig at `fonts.conf`, which adds the bundled fonts. Start the shell from your
@@ -32,6 +33,22 @@ login session (Hyprland `exec-once`), so `$XDG_SESSION_ID` is set and the polkit
 
 The running shell reloads after an update. An update that needs a newer Mantle is skipped until you
 upgrade Mantle. To stop daily updates: `systemctl --user disable --now paper-update.timer`.
+
+## Login screen
+
+`./run.sh login` asks for sudo and sets up a login screen drawn like the lock screen. It runs through
+greetd, on niri or Hyprland, whichever is installed (niri first), and lists every installed desktop.
+It needs Arch and Mantle 0.20.0 or newer.
+
+It installs `greetd`, puts root-owned copies of `login/` and Mantle in `/etc/greetd` and
+`/usr/local/lib/mantle-greeter`, checks them, and turns greetd on from the next boot. Then it turns
+Ly off and removes the `ly` package with its settings, if installed. Disable any other display manager first.
+Your open desktop stays up. Reboot to finish, since logging out goes back to a Ly that can no longer log you in.
+
+- **Updates:** the copies do not follow `./run.sh update`. Run `./run.sh login` again to copy a newer version.
+- **Picture:** the login screen shows the first screen's wallpaper, copied to `/var/lib/paper-login`.
+- **If it does not start:** press Ctrl+Alt+F3, log in, run `./run.sh login off` and reboot. You then log in
+  on the text console. `journalctl -b -t greeter` says what went wrong.
 
 ## Optional tools
 
@@ -48,7 +65,7 @@ another one under Settings > Appearance > Background.
 
 ## Files
 
-`shell.lua` wires the modules under `modules/`; shared drawing lives in `lib/paper.lua` and
+`login/` is the login screen. `shell.lua` wires the modules under `modules/`; shared drawing lives in `lib/paper.lua` and
 `components/`. Design rules: `DESIGN.md` and `AGENTS.md`. `python3 -I tools/make_assets.py`
 regenerates `img/`. The shell keeps its state in `~/.local/state/paper-shell/` (`$XDG_STATE_HOME`).
 

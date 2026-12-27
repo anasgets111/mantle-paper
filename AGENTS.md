@@ -48,6 +48,13 @@ live on the user's desktop (niri or Hyprland) and reloads on every save, while t
 9. **Code style:** Lua, 4-space indent, 120 columns, comments only for non-obvious decisions. One
    concern per file inside the module directory. No dead code.
 
+10. **The login screen (`login/`) shares files through links:** `theme.lua`, `lib/`, `components/`,
+    `modules/lock/`. It runs as an account with no home, so the cover and password line, and anything
+    they require, may not use `lib.store`, `lib.wallpaper` or `lib.identity`. After a change to any of
+    them, also run `FONTCONFIG_FILE=$PWD/fonts.conf mantle -c login check`. Reading a field a
+    capability lacks raises, and `mantle.greeter` has no `active`, `unlocking` or `attempts`. Never
+    run `./run.sh login` for a test: it replaces the machine's login screen.
+
 ## Engine facts
 
 - Mouse wheel: `on_wheel = function(rect, steps, modifiers)`.

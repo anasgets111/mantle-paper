@@ -1,28 +1,20 @@
--- The lock screen's content for one output: a closed notebook lying on the desk. Blue card-stock
--- cover bound with cloth tape, a red ribbon bookmark, the time written large, and a label sticker
--- holding the owner's name and the password line. `preview` draws the same cover with a picture of
--- the field, so it can be looked at without locking.
+-- The lock and login screens' content for one output: a closed notebook lying on the desk. Blue
+-- card-stock cover bound with cloth tape, a red ribbon bookmark, the time written large, and a label
+-- sticker holding the owner's name and the password line. `modules/lock/init.lua` and
+-- `login/shell.lua` fill it in. The login runs as an account with no home, so nothing here or below
+-- may require `lib.store`, `lib.wallpaper` or `lib.identity`.
 local theme = require("theme")
 local k = require("lib.paper")
 local icons = require("components.icons")
 local util = require("lib.util")
 local controls = require("components.controls")
-local identity = require("lib.identity")
 local password = require("modules.lock.password")
-local media = require("modules.lock.media")
-local wallpaper = require("lib.wallpaper")
 local G = require("modules.lock.glyphs")
 
 local CW, CH = theme.lock.cover_w, theme.lock.cover_h
 local LABEL_W, LABEL_H = theme.lock.label_w, theme.lock.label_h
 
 local now = mantle.clock:map(function(c) return c.time end, os.time())
-
--- "Locking…" while the compositor has not confirmed, "Opening…" once PAM said yes.
-local function lock_status(s)
-    if s == nil or not s.active then return "locking\u{2026}" end
-    return s.unlocking and "opening\u{2026}" or nil
-end
 
 local function ribbon()
     local w, h = theme.lock.bookmark_w, theme.lock.bookmark_h
@@ -44,12 +36,12 @@ local function ribbon()
     }
 end
 
-local function status_line(source)
+local function status_line(extra)
     local battery = row {
         spacing = theme.spacing.xs,
         visible = mantle.battery:map(function(b) return b.present end, false),
         children = {
-            icons.doodle(mantle.battery:map(require("modules.taskbar.status").battery_name, G.battery), theme.icon.md, theme.DEEP_BLUE),
+            icons.doodle(mantle.battery:map(icons.battery_name, G.battery), theme.icon.md, theme.DEEP_BLUE),
             k.body(mantle.battery:map(function(b) return b.percent .. "%" end, ""), theme.font.md, {
                 foreground = theme.DEEP_BLUE, align_v = "center",
             }),
@@ -65,24 +57,11 @@ local function status_line(source)
             }),
         },
     }
-    local attempts = k.body(source:map(function(s)
-        return (s.attempts or 0) > 0 and string.format("%d wrong %s", s.attempts, s.attempts == 1 and "try" or "tries") or ""
-    end, ""), theme.font.md, { foreground = theme.DEEP_RED, align_v = "center" })
-    -- Hidden when empty, so its share of the spacing does not pull the row off centre.
-    attempts.visible = source:map(function(s) return (s.attempts or 0) > 0 end, false)
-    return row { align_h = "center", spacing = theme.spacing.tab, children = { battery, layout, attempts } }
+    return row { align_h = "center", spacing = theme.spacing.tab, children = { battery, layout, extra } }
 end
 
-local function label(output, opts)
-    local field = password {
-        id = "lock.password." .. output,
-        capability = "lock",
-        source = opts.source,
-        preview = opts.preview,
-        width = LABEL_W - theme.lock.password_inset,
-        idle = "press Enter to unlock",
-        status = not opts.preview and lock_status or nil,
-    }
+local function label(opts)
+    local field = password(util.with(opts.password, "width", LABEL_W - theme.lock.password_inset))
     return k.card {
         width = LABEL_W,
         height = LABEL_H,
@@ -109,10 +88,11 @@ local function label(output, opts)
                                 rect {
                                     width = "fill",
                                     children = {
-                                        k.hand(identity.full_name, theme.font.name, { font_weight = theme.BOLD, elide = "end", width = "fill" }),
+                                        k.hand(opts.name, theme.font.name, { font_weight = theme.BOLD, elide = "end", width = "fill" }),
                                         rect { align_v = "end", children = { controls.divider(LABEL_W - theme.lock.label_rule_inset, false, 3) } },
                                     },
                                 },
+                                opts.name_button,
                             },
                         },
                         row {
@@ -120,7 +100,7 @@ local function label(output, opts)
                             padding = { left = theme.lock.account_x, bottom = theme.spacing.roomy },
                             children = {
                                 icons.doodle(G.user, theme.icon.sm, theme.INK_SOFT),
-                                k.body(identity.account, theme.font.caption, { foreground = theme.INK_SOFT, width = LABEL_W - theme.lock.account_inset, elide = "end" }),
+                                k.body(opts.account, theme.font.caption, { foreground = theme.INK_SOFT, width = LABEL_W - theme.lock.account_inset, elide = "end" }),
                             },
                         },
                         field,
@@ -131,11 +111,11 @@ local function label(output, opts)
     }
 end
 
--- opts = { preview?, source?, player? }
-return function(output, opts)
-    opts = opts or {}
-    local source = opts.source or mantle.lock
-    local up = opts.preview and true or source:map(function(s) return s.active and not s.unlocking end, false)
+-- opts = { up (false fades the cover out), name, account, name_button? (after the name),
+--          password (its opts), scrap? (below the label), status? (ends the bottom
+--          line), picture, fit }
+return function(opts)
+    local up = opts.up
 
     local cover = rect {
         width = CW,
@@ -183,11 +163,11 @@ return function(output, opts)
                         return os.date("%A, ", t) .. os.date("*t", t).day .. os.date(" %B", t)
                     end), theme.font.heading, { foreground = theme.DEEP_BLUE, align_h = "center" }),
                     rect { height = theme.control.wide },
-                    label(output, { preview = opts.preview, source = source }),
+                    label(opts),
                     rect { height = theme.lock.password_gap },
-                    media.card(opts.player),
+                    opts.scrap or rect {},
                     rect { height = "fill" },
-                    status_line(source),
+                    status_line(opts.status),
                 },
             },
         },
@@ -198,8 +178,8 @@ return function(output, opts)
         height = "fill",
         background = theme.LOCK_BACKDROP,
         children = {
-            -- This output's desktop picture and fit; the dark ground shows in "contain"'s bars.
-            image { source = wallpaper.path_of(output), fit = wallpaper.fit_of(output), width = "fill", height = "fill", async = true },
+            -- The dark ground shows in "contain"'s bars.
+            image { source = opts.picture, fit = opts.fit, width = "fill", height = "fill", async = true },
             cover,
         },
     }

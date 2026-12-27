@@ -6,6 +6,7 @@ local util = require("lib.util")
 local quick = require("modules.quick")
 local notifications = require("modules.notifications")
 local icons = require("modules.taskbar.icons")
+local battery_name = require("components.icons").battery_name
 local tips = require("modules.taskbar.tips")
 local menus = require("modules.taskbar.menus")
 local press = require("modules.taskbar.press")
@@ -43,13 +44,6 @@ function M.volume_name(a)
 end
 
 local PLUGGED = { charging = ", charging", pending_charge = ", plugged in", fully_charged = ", full" }
-
-function M.battery_name(b)
-    if not b or not b.present then return "battery-0" end
-    -- Held at a charge limit or full still means plugged in, so it keeps the plug's bolt.
-    if PLUGGED[b.state] then return "battery-charging" end
-    return "battery-" .. math.max(0, math.min(4, math.floor((b.percent + 12) / 25)))
-end
 
 local battery = mantle.battery:map(function(b) return b.present and b or false end, false)
 
@@ -169,7 +163,7 @@ function M.icons(output)
                 align_v = "center",
                 visible = battery:map(function(b) return b ~= false end),
                 children = {
-                    icons.status_glyph(battery:map(M.battery_name)),
+                    icons.status_glyph(battery:map(battery_name)),
                     k.body(battery:map(function(b) return b and (b.percent .. "%") or "" end), theme.font.label,
                         { align_v = "center" }),
                 },
