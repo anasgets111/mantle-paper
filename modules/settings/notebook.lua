@@ -7,6 +7,7 @@ local theme = require("theme")
 local k = require("lib.paper")
 local util = require("lib.util")
 local c = require("components.controls")
+local binding = require("components.binding")
 local notebook_tab = require("components.notebook_tab")
 local rows = require("modules.settings.rows")
 local icons = require("modules.settings.icons")
@@ -129,19 +130,6 @@ local function underline(waves)
     return { commands = cmds }
 end
 
--- A deckled outline that follows its box: whole percents along each edge, bitten inward.
-local function card_shape(seed)
-    local r = k.rng(seed)
-    local function pc(i, n) return string.format("%d%%", math.floor(i * 100 / n)) end
-    local cmds = { { op = "M", points = { 0, 0 } } }
-    for i = 1, 25 do cmds[#cmds + 1] = { op = "L", points = { pc(i, 25), k.bite(r, 3) } } end
-    for i = 1, 10 do cmds[#cmds + 1] = { op = "L", points = { { from = "right", px = -k.bite(r, 3) }, pc(i, 10) } } end
-    for i = 24, 0, -1 do cmds[#cmds + 1] = { op = "L", points = { pc(i, 25), { from = "bottom", px = -k.bite(r, 3) } } } end
-    for i = 9, 1, -1 do cmds[#cmds + 1] = { op = "L", points = { k.bite(r, 3), pc(i, 10) } } end
-    cmds[#cmds + 1] = { op = "Z", points = {} }
-    return { commands = cmds }
-end
-
 -- ponytail: rules stop at 60 pitches (2040 px); a longer page goes unruled past that.
 local RULE_COUNT = 60
 local RULES = {}
@@ -208,7 +196,7 @@ local function card(p, page)
             rect {
                 width = "fill",
                 height = "fill",
-                shape = card_shape(500 + #p.key),
+                shape = k.deckled(500 + #p.key),
                 background = theme.CARD,
                 shadows = theme.SHADOW.card,
                 effect = k.paper_fx { rim = 1.6 },
@@ -229,35 +217,6 @@ local function card(p, page)
                 on_wheel = function() end,
                 children = { rect { align_h = "center", align_v = "center", children = { p.cover() } } },
             } or nil,
-        },
-    }
-end
-
--- The wire binding: a punched hole and a coil that loops over the top edge, every 32 px.
-local function binding()
-    local holes, wire, shine = {}, {}, {}
-    for x = theme.settings.binding_pitch, PAGE_W - theme.settings.binding_end, theme.settings.binding_hole_x do
-        holes[#holes + 1] = { op = "M", points = { x + theme.settings.binding_hole_inset, TOP + theme.settings.binding_wire_bend } }
-        holes[#holes + 1] = { op = "A", points = { x, TOP + theme.settings.binding_wire_bend, theme.settings.binding_hole_inset, 0, 360 } }
-        wire[#wire + 1] = { op = "M", points = { x - 1, TOP + theme.settings.binding_hole_y } }
-        wire[#wire + 1] = { op = "C", points = { x - 4, TOP - theme.settings.binding_wire_inset, x + theme.settings.binding_wire_start, TOP - theme.settings.binding_wire_overhang, x + theme.settings.binding_wire_h, TOP - 2 } }
-        shine[#shine + 1] = { op = "M", points = { x - 1.6, TOP + theme.settings.binding_wire_inset } }
-        shine[#shine + 1] = { op = "C", points = { x - 2, TOP - theme.settings.binding_wire_inset, x + theme.settings.binding_wire_inset, TOP - theme.settings.binding_wire_h, x + theme.settings.binding_wire_start, TOP - theme.settings.binding_shine_h } }
-    end
-    local function layer(commands, props)
-        props.width, props.height, props.commands = PAGE_W, TOP + theme.settings.binding_w, commands
-        props.stroke_cap = "round"
-        return path(props)
-    end
-    return rect {
-        padding = { left = PAGE_X },
-        children = {
-            layer(holes, { fill = theme.BINDING_HOLE }),
-            layer(wire, {
-                stroke = theme.BINDING_WIRE, stroke_width = theme.settings.binding_stroke,
-                shadows = theme.SHADOW.bookmark,
-            }),
-            layer(shine, { stroke = theme.BINDING_SHINE, stroke_width = 1.1 }),
         },
     }
 end
@@ -318,7 +277,7 @@ return function(o)
                 padding = { left = PAGE_X + CARD_X, top = TOP + CARD_Y },
                 children = { rect { hittable = true, children = cards } },
             },
-            util.with(binding(), "hittable", false),
+            rect { hittable = false, padding = { left = PAGE_X }, children = { binding(PAGE_W, TOP) } },
         },
     }
 end

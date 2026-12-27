@@ -23,7 +23,10 @@ end
 
 local ACTIONS = {
     dim = function() idle.dimmed:set(true) end,
-    lock = function() mantle.lock:lock() end,
+    lock = function()
+        idle.auto_locked:set(true)
+        mantle.lock:lock()
+    end,
     dpms = function() set_displays_powered(false) end,
     -- Locked first even with the lock step off: opening the lid must never skip the password.
     suspend = function()

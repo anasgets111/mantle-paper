@@ -1,0 +1,123 @@
+// Paper's niri setup. It changes with every Paper update, so keep your own settings in
+// ~/.config/niri/config.kdl, which includes this file and wins over it.
+
+input {
+    keyboard {
+        track-layout "window"
+        numlock
+    }
+    touchpad {
+        tap
+        dwt
+        natural-scroll
+    }
+    focus-follows-mouse max-scroll-amount="0%"
+}
+
+// No prefer-no-csd: it hides the close buttons.
+layout {
+    gaps 11
+    always-center-single-column
+    default-column-width { proportion 1.0; }
+    focus-ring { width 2; }
+}
+
+cursor { xcursor-theme "Bibata-Modern-Classic"; }
+hotkey-overlay { skip-at-startup; }
+screenshot-path "~/Pictures/Screenshots/%Y-%m-%d %H-%M-%S.png"
+
+// run.sh, not plain `mantle`: it loads the bundled handwriting fonts.
+spawn-sh-at-startup "exec ~/.config/mantle/run.sh"
+spawn-at-startup "wl-clip-persist" "--clipboard" "regular"
+
+window-rule {
+    open-maximized-to-edges true
+    geometry-corner-radius 15 15 0 0
+    clip-to-geometry true
+}
+window-rule {
+    match app-id="org.gnome.DiskUtility"
+    match app-id="io.missioncenter.MissionCenter"
+    match app-id="Alacritty"
+    match app-id="mpv"
+    match app-id=r#"^xdg-desktop-portal[-.].*$"#
+    match app-id="nm-connection-editor"
+    match app-id="system-config-printer"
+    open-floating true
+    open-maximized-to-edges false
+    default-column-width { proportion 0.74; }
+    default-window-height { proportion 0.74; }
+}
+window-rule {
+    match title="^(Open|Save) (File|As|Folder)$"
+    match title="^File Upload$"
+    match title="^Enter name of file to save to"
+    match title=r#"^[Pp]icture[-\s]?[Ii]n[-\s]?[Pp]icture"#
+    open-floating true
+    open-maximized-to-edges false
+    default-column-width { proportion 0.6; }
+    default-window-height { proportion 0.6; }
+}
+window-rule {
+    match app-id="org.gnome.Calculator"
+    open-floating true
+    open-maximized-to-edges false
+}
+
+// Only the overview copy goes in the backdrop; matching `paper-wallpaper` empties the desktop.
+layer-rule {
+    match namespace="^paper-overview-wallpaper$"
+    place-within-backdrop true
+}
+
+binds {
+    Mod+Space repeat=false { spawn "mantle" "toggle" "modal" "startmenu"; }
+    Mod+Shift+S repeat=false { spawn "mantle" "toggle" "modal" "settings"; }
+    Mod+Shift+Slash { show-hotkey-overlay; }
+    Mod+L { spawn "loginctl" "lock-session"; }
+    Mod+Tab repeat=false { toggle-overview; }
+    Print { screenshot; }
+    Ctrl+Print { screenshot-screen; }
+    Alt+Print { screenshot-window; }
+    Shift+Print repeat=false { spawn "mantle" "call" "recorder.toggle"; }
+
+    Mod+Return { spawn "xdg-terminal-exec"; }
+    Mod+E { spawn "nautilus"; }
+    Mod+B { spawn-sh "exec gtk-launch \"$(xdg-settings get default-web-browser)\""; }
+    Ctrl+Alt+Delete { spawn "missioncenter"; }
+    XF86Calculator { spawn "gnome-calculator"; }
+
+    XF86AudioRaiseVolume allow-when-locked=true { spawn-sh "wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+ && wpctl set-mute @DEFAULT_AUDIO_SINK@ 0"; }
+    XF86AudioLowerVolume allow-when-locked=true { spawn "wpctl" "set-volume" "@DEFAULT_AUDIO_SINK@" "5%-"; }
+    XF86AudioMute allow-when-locked=true { spawn "wpctl" "set-mute" "@DEFAULT_AUDIO_SINK@" "toggle"; }
+    XF86AudioMicMute allow-when-locked=true { spawn "wpctl" "set-mute" "@DEFAULT_AUDIO_SOURCE@" "toggle"; }
+    XF86AudioPlay allow-when-locked=true { spawn "playerctl" "play-pause"; }
+    XF86AudioPrev allow-when-locked=true { spawn "playerctl" "previous"; }
+    XF86AudioNext allow-when-locked=true { spawn "playerctl" "next"; }
+    XF86MonBrightnessUp allow-when-locked=true { spawn "brightnessctl" "--class=backlight" "set" "+5%"; }
+    XF86MonBrightnessDown allow-when-locked=true { spawn "brightnessctl" "--class=backlight" "set" "5%-"; }
+
+    Mod+Q repeat=false { close-window; }
+    Alt+F4 repeat=false { close-window; }
+    Mod+V { toggle-window-floating; }
+    Mod+F { maximize-column; }
+    Mod+Shift+F { fullscreen-window; }
+    Mod+R { switch-preset-column-width; }
+
+    Mod+Left { focus-column-left; }
+    Mod+Right { focus-column-right; }
+    Mod+Up { focus-workspace-up; }
+    Mod+Down { focus-workspace-down; }
+    Mod+Ctrl+Left { move-column-left; }
+    Mod+Ctrl+Right { move-column-right; }
+    Mod+Ctrl+Up { move-column-to-workspace-up; }
+    Mod+Ctrl+Down { move-column-to-workspace-down; }
+    Mod+Shift+Left { move-column-to-monitor-left; }
+    Mod+Shift+Right { move-column-to-monitor-right; }
+    Mod+WheelScrollDown cooldown-ms=150 { focus-workspace-down; }
+    Mod+WheelScrollUp cooldown-ms=150 { focus-workspace-up; }
+    Mod+1 { focus-workspace 1; }
+    Mod+2 { focus-workspace 2; }
+    Mod+3 { focus-workspace 3; }
+    Mod+4 { focus-workspace 4; }
+}

@@ -12,6 +12,8 @@ local store = require("lib.store")
 local W = {}
 
 W.DEFAULT = k.DIR .. "/img/wallpaper.jpg"
+-- In img/backgrounds, recoloured from the default.
+W.BUNDLED = { "Morning", "Lavender", "Night" }
 local HOME = os.getenv("HOME") or ""
 -- The picker's folder until one is chosen: `$PAPER_WALLPAPERS`, else ~/Pictures/Wallpapers.
 W.DEFAULT_FOLDER = os.getenv("PAPER_WALLPAPERS") or (HOME .. "/Pictures/Wallpapers")
@@ -153,7 +155,11 @@ local function write(target, field, value)
     store:set("wallpapers", all)
 end
 
+-- Set once a picture is picked, even the one already showing.
+W.picked = state("paper.wallpaper.picked", false)
+
 function W.set(path, target)
+    W.picked:set(true)
     if (broken:get() or {})[path] then broken:set(util.with(broken:get(), path, nil)) end
     write(target, "path", path == W.DEFAULT and "" or path)
 end

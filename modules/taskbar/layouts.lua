@@ -46,6 +46,7 @@ function M.widget(output)
         children = { k.hand(code, icons.STATUS + theme.bar.layout_label_extra, { font_weight = theme.BOLD, align_v = "center" }) },
     }
     node.visible = multi
+    node.geometry = geometry("taskbar.layout.slot." .. output)
     -- One layout per notch; up goes back, as on the workspace numerals.
     node.on_wheel = function(_, steps)
         wheel = wheel + steps

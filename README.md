@@ -26,13 +26,39 @@ with `mask_slots` and changes screens through `mantle.outputs`. It runs on Hyprl
     ./run.sh update                   # pull the latest version if it passes the check
     ./run.sh autoupdate               # do that daily with a systemd user timer
     ./run.sh login                    # one time: use the paper login screen, and remove Ly
+    ./run.sh setup us,eg everyday     # one time, on a fresh Arch: the whole desktop, see below
     mantle stop --pid <pid>
 
 `run.sh` points fontconfig at `fonts.conf`, which adds the bundled fonts. Start the shell from your
 login session (Hyprland `exec-once`), so `$XDG_SESSION_ID` is set and the polkit agent can register.
 
-The running shell reloads after an update. An update that needs a newer Mantle is skipped until you
-upgrade Mantle. To stop daily updates: `systemctl --user disable --now paper-update.timer`.
+The running shell reloads after an update. An update that needs a newer Mantle or niri is skipped,
+with a notification, until you upgrade it. To stop daily updates: `systemctl --user disable --now paper-update.timer`.
+
+## A whole desktop
+
+`./run.sh setup KEYBOARD [GROUP...]` turns a fresh Arch system with Mantle, multilib and Chaotic-AUR into a Paper
+desktop on niri: packages, app defaults, daily updates and the login screen. Clone this repository to
+`~/.config/mantle` first. `KEYBOARD` is a list of layouts such as `us,eg`; Alt+Shift switches between them.
+
+| Group | Adds |
+| --- | --- |
+| `everyday` | Chrome, photos, PDF, video, calculator, text editor, archives, phone files |
+| `office` | Wordcraft, Gridcraft, Deckcraft and the Microsoft fonts |
+| `chat` | Telegram, Zoom, Thunderbird |
+| `help` | RustDesk; each session needs a click on this computer |
+| `printing` | Printers and scanners, including ones on the network |
+| `developer` | Zed, Neovim, Podman, Rust, Node and Python tools |
+| `gaming` | Steam, Heroic, GameMode, MangoHud |
+
+Shortcuts and window rules live in `niri.kdl`, which updates with Paper. `~/.config/niri/config.kdl` includes it and is
+yours: anything set there wins. Setup never overwrites that file.
+
+On a first setup it also turns on night light from 8 PM to 7 AM, locking after 5 minutes away (on battery the laptop
+then sleeps after 15), a sound for messages and a daily update check. Paper alone leaves these off, silent and hourly.
+
+A three-page welcome handbook shows first steps, where things are, and switches for night light and locking. It stays
+away once finished or switched off; Settings, under About, has it.
 
 ## Login screen
 
@@ -65,10 +91,10 @@ another one under Settings > Appearance > Background.
 
 ## Files
 
-`login/` is the login screen. `shell.lua` wires the modules under `modules/`; shared drawing lives in `lib/paper.lua` and
+`login/` is the login screen, `setup.sh` the desktop setup and `niri.kdl` its niri config. `shell.lua` wires the modules under `modules/`; shared drawing lives in `lib/paper.lua` and
 `components/`. Design rules: `DESIGN.md` and `AGENTS.md`. `python3 -I tools/make_assets.py`
 regenerates `img/`. The shell keeps its state in `~/.local/state/paper-shell/` (`$XDG_STATE_HOME`).
 
 ## License
 
-MIT, see `LICENSE`. Fonts: Caveat and Patrick Hand, SIL Open Font License (licences in `fonts/`).
+MIT, see `LICENSE`. Fonts: Caveat, Kalam and Patrick Hand, SIL Open Font License (licences in `fonts/`).

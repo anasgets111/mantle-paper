@@ -23,6 +23,8 @@ local store = persistent_table {
 --- Whether the screen is dimmed / the displays are off because a stage did it.
 idle.dimmed = state("lock.idle.dimmed", false)
 idle.blanked = state("lock.idle.blanked", false)
+--- Whether the last lock came from the timer.
+idle.auto_locked = state("lock.idle.auto_locked", false)
 
 local STAGES = {
     {

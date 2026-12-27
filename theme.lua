@@ -732,6 +732,22 @@ theme.startmenu = {
     tile_swipe_h = s(24),
 }
 
+theme.welcome = {
+    arrow_h = s(26), arrow_head = s(7),
+    header_h = s(54),
+    key = s(16, 15),
+    margin = s(52),
+    note_w = s(280),
+    pad_left = s(68), pad_right = s(26), pad_top = s(34),
+    pitch = s(40),
+    rule_top = s(86),
+    tab_h = s(42), tab_tuck = s(14), tab_w = s(150),
+    tabs_y = s(62),
+    text = s(18, 16),
+    top = s(16),
+    width = s(520),
+}
+
 theme.tooltip = {
     gap = s(6),
     max_width = s(420),

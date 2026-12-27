@@ -32,7 +32,7 @@ live on the user's desktop (niri or Hyprland) and reloads on every save, while t
    reload keeps the old scene, so fix an error at once.
 5. **Look at it.** Screenshot with `grim -o <output> /tmp/shot.png`, crop with
    `magick in.png -crop WxH+X+Y +repage out.png`, and view the crop. The bottom layer (desk cards)
-   hides behind windows; top and overlay layers show. Keep it consistent with the desk: torn paper,
+   hides behind windows; top and overlay layers show. Keep it a notebook, never a desk, in looks and wording: torn paper,
    card stock, pencil, marker, highlighter, washi tape, sticky notes. No flat UI rectangles, no
    rounded material cards. For layout at other screen sizes, run a copy in a nested compositor.
 6. **Drive it without the user's mouse:** `mantle set <state> <json>`, `mantle toggle <state>`,
@@ -54,6 +54,14 @@ live on the user's desktop (niri or Hyprland) and reloads on every save, while t
     them, also run `FONTCONFIG_FILE=$PWD/fonts.conf mantle -c login check`. Reading a field a
     capability lacks raises, and `mantle.greeter` has no `active`, `unlocking` or `attempts`. Never
     run `./run.sh login` for a test: it replaces the machine's login screen.
+11. **Every push reaches other people's laptops within a day.** `setup.sh` runs once, inside the Arch installer's
+    chroot: enable services there, never start them. `niri.kdl` updates everywhere, so it holds nothing
+    personal, and `./run.sh check` validates it.
+
+12. **The welcome handbook (`modules/welcome/`) shows at every login until finished or switched off**, for everyone. A step
+    ticks from what the person did, never from a click on its row; its `shown` hides it where the machine lacks the thing.
+    At most four lines a page. What a newcomer should have on goes in `setup.sh`'s seeds, not in a module's defaults:
+    those would change laptops already in use.
 
 ## Engine facts
 

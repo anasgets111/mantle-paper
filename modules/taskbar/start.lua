@@ -39,6 +39,7 @@ function M.button(output)
         width = W + theme.bar.start_pad,
         height = "fill",
         hover = hovered,
+        geometry = geometry("taskbar.start.slot." .. output),
         accessible_name = "Start menu",
         cursor = "pointer",
         on_click = function() ui_state.toggle_modal("startmenu") end,
@@ -166,8 +167,8 @@ local function chip(output, desk)
     local stickers = {}
     for i, name in ipairs(desk.icons) do stickers[i] = icons.app(name, ICON) end
     local apps_text = table.concat(desk.names, ", ")
-    local label = desk.active and (apps_text ~= "" and "This desk: " .. apps_text or "This desk, empty")
-        or "Desk with " .. apps_text
+    local label = desk.active and (apps_text ~= "" and "This page: " .. apps_text or "This page, empty")
+        or "Page with " .. apps_text
     return tips.wrap(tab(output, slot, desk.key, label, function() mantle.workspaces:focus(desk.key) end, {
         k.sheet {
             width = width,
@@ -221,7 +222,7 @@ end
 -- "+" while the desk on screen holds windows; on an empty one it would go nowhere new.
 local function plus(output)
     local slot = plus_slot(output)
-    local node = tab(output, slot, "new", "New desk", function()
+    local node = tab(output, slot, "new", "New page", function()
         local id = empty_desk(output)
         if id then mantle.workspaces:focus(id) end
     end, {
@@ -247,7 +248,7 @@ local function plus(output)
         return false
     end, false)
     plus_nodes[output] = node
-    return tips.wrap(node, slot, "New desk")
+    return tips.wrap(node, slot, "New page")
 end
 
 -- Wheel over the desks: the previous or next shown desk on this output, one per notch.

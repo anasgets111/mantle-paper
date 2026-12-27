@@ -10,6 +10,7 @@ local util = require("lib.util")
 local settings = require("modules.settings")
 local wallpaper = require("lib.wallpaper")
 local ui_state = require("lib.ui_state")
+local welcome = require("modules.welcome")
 local DIR, INK, INK_SOFT, RED = k.DIR, theme.INK, theme.INK_SOFT, theme.RED
 local hand, body, glyph, card = k.hand, k.body, k.glyph, k.card
 local squiggle, sprig, star, heart, checkbox = k.squiggle, k.sprig, k.star, k.heart, k.checkbox
@@ -622,6 +623,7 @@ M.cards = panel {
                     on_click = release_keyboard,
                 },
                 stack,
+                welcome.node(output),
             },
         }
     end,

@@ -43,9 +43,12 @@ local shown = wallpaper.shown(target)
 local shown_path = shown:map(function(s) return s:match("^(.-)\n") end)
 local shown_fit = shown:map(function(s) return s:match("\n(.*)$") end)
 
--- The default first, then the folder's pictures, each with its place in the grid.
+-- The default first, then the bundled ones and the folder's pictures, each with its place in the grid.
 local function entries(folder)
-    local list = { { path = wallpaper.DEFAULT, name = "wallpaper.jpg", label = "Paper desk" } }
+    local list = { { path = wallpaper.DEFAULT, name = "wallpaper.jpg", label = "Evening" } }
+    for _, name in ipairs(wallpaper.BUNDLED) do
+        list[#list + 1] = { path = k.DIR .. "/img/backgrounds/" .. name .. ".jpg", name = name .. ".jpg", label = name }
+    end
     local stems = {}
     for _, e in ipairs(folder and folder.entries or {}) do
         local stem = e.name:gsub("%.[^.]+$", "")

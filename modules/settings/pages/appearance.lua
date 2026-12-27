@@ -107,7 +107,7 @@ return {
                 },
             }),
             rows.note("GTK and libadwaita apps follow this through the desktop portal. The paper shell keeps "
-                .. "its light desk for now.", 2),
+                .. "its light pages for now.", 2),
         }
         return { strip, rows.pane(tab, 1, style), rows.pane(tab, 2, background()) }
     end,

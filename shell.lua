@@ -1,4 +1,4 @@
--- Paper shell: a desk of torn paper, pencil, marker, highlighter and washi tape, laid out like
+-- Paper shell: a notebook of torn paper, pencil, marker, highlighter and washi tape, laid out like
 -- GNOME with Dash to Panel and ArcMenu. Run with ./run.sh so fontconfig sees the bundled fonts.
 --
 -- lib/        node-free logic and the paper kit (lib/paper.lua)
@@ -27,11 +27,13 @@ local settings = require("modules.settings")
 local updates = require("modules.updates")
 -- Wi-Fi keys, VPN secrets and Bluetooth pairing, asked wherever you are.
 local prompts = require("modules.prompts")
+-- Its page is drawn with the desktop cards; listed here for the note over the bar.
+local welcome = require("modules.welcome")
 -- A note when a screen is plugged in.
 local plugged = require("modules.displays.plugged")
 
 local surfaces = { desktop.wallpaper, desktop.overview_wallpaper, desktop.cards, modal_host, plugged }
-for _, group in ipairs({ desktop, taskbar, notifications, osd, quick, lock, startmenu, settings, updates, prompts }) do
+for _, group in ipairs({ desktop, taskbar, notifications, osd, quick, lock, startmenu, settings, updates, prompts, welcome }) do
     table.move(group.surfaces, 1, #group.surfaces, #surfaces + 1, surfaces)
 end
 

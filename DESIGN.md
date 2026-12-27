@@ -1,6 +1,6 @@
 # Paper shell: design guidelines
 
-A desktop laid out like a desk: torn paper, pencil, marker, highlighter, washi tape and sticky
+A desktop drawn as a notebook, in its look and its words: torn paper, pencil, marker, highlighter, washi tape and sticky
 notes. `shell.lua` draws the bar, cards and dock; `controls.lua` draws the control sheet
 (`mantle toggle paper.controls`). Screenshots: `screenshot.png`, `controls.png`. Rules marked
 *spec* are not built yet.
@@ -101,10 +101,10 @@ of its size (section 7). Both fonts are OFL, bundled in `fonts/` and loaded thro
 
 ## 6. Shell parts
 
-- **Bar:** full width, 46 px, straight top, torn bottom. Desk chips instead of workspace numbers:
-  one card-stock tab per desk with windows, holding its apps' stickers; the one on screen is blue and
-  hatched. Empty desks stay hidden, a dashed "+" opens one, and with one desk in use only "+" shows.
-  Dragging a task icon onto a chip moves that app's windows there; onto "+", to a new desk. The
+- **Bar:** full width, 46 px, straight top, torn bottom. Page chips instead of workspace numbers:
+  one card-stock tab per page with windows, holding its apps' stickers; the one on screen is blue and
+  hatched. Empty pages stay hidden, a dashed "+" opens one, and with one page in use only "+" shows.
+  Dragging a task icon onto a chip moves that app's windows there; onto "+", to a new page. The
   focused app's name, then status icons, date and time in Kalam.
 - **Cards:** 370 px wide, stacked on the right 4 px apart: clock, a quote that changes daily, a
   sticky note, music, and a to-do list to add to, tick and clear. The note and the list save to

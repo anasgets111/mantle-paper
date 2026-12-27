@@ -44,6 +44,19 @@ local function torn(w, h, seed, depth, flat_top)
     return { commands = commands }
 end
 
+-- A deckled outline that follows its box: whole percents along each edge, bitten inward.
+local function deckled(seed)
+    local r = rng(seed)
+    local function pc(i, n) return string.format("%d%%", math.floor(i * 100 / n)) end
+    local cmds = { { op = "M", points = { 0, 0 } } }
+    for i = 1, 25 do cmds[#cmds + 1] = { op = "L", points = { pc(i, 25), bite(r, 3) } } end
+    for i = 1, 10 do cmds[#cmds + 1] = { op = "L", points = { { from = "right", px = -bite(r, 3) }, pc(i, 10) } } end
+    for i = 24, 0, -1 do cmds[#cmds + 1] = { op = "L", points = { pc(i, 25), { from = "bottom", px = -bite(r, 3) } } } end
+    for i = 9, 1, -1 do cmds[#cmds + 1] = { op = "L", points = { bite(r, 3), pc(i, 10) } } end
+    cmds[#cmds + 1] = { op = "Z", points = {} }
+    return { commands = cmds }
+end
+
 -- The bar spans the output, so its torn bottom edge is laid out to 3840 px (4K logical width); a
 -- narrower output clips the rest. ponytail: a shape takes 256 commands, so the deckle has a 16 px
 -- step here. Upgrade: a shader edge, or a shape that repeats a pattern along an edge.
@@ -319,7 +332,7 @@ end
 
 return {
     DIR = DIR, lift = lift,
-    rng = rng, bite = bite, torn = torn, torn_bottom = torn_bottom, torn_top = torn_top, torn_circle = torn_circle,
+    rng = rng, bite = bite, torn = torn, deckled = deckled, torn_bottom = torn_bottom, torn_top = torn_top, torn_circle = torn_circle,
     paper_fx = paper_fx, tape = tape, tape_shape = tape_shape, sheet = sheet, card = card,
     stroke_path = stroke_path, squiggle = squiggle, sprig = sprig, star = star, heart = heart,
     wobble_box = wobble_box, checkbox = checkbox, hand = hand, body = body, glyph = glyph,

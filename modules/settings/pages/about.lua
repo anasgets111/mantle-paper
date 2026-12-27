@@ -5,6 +5,7 @@ local k = require("lib.paper")
 local util = require("lib.util")
 local identity = require("lib.identity")
 local rows = require("modules.settings.rows")
+local ui_state = require("lib.ui_state")
 
 local facts = state("settings.about", { os = "", kernel = "", cpu = "", memory = "" })
 
@@ -89,7 +90,14 @@ return {
             fact("Compositor", mantle.workspaces:map(function(w)
                 return (w.compositor:gsub("^%l", string.upper))
             end, "")),
-            fact("Shell", "Mantle " .. version() .. ", paper desk"),
+            fact("Shell", "Mantle " .. version() .. ", paper notebook"),
+            rows.line({ rows.label("Welcome page", { width = theme.settings.fact_label_w, foreground = theme.INK_SOFT }), rows.label("On the desktop, behind your windows") }, {
+                rows.action("about.welcome", "Show it", function()
+                    ui_state.close_modal("settings")
+                    -- Required here: it requires the settings pages itself.
+                    require("modules.welcome").open()
+                end),
+            }),
         }
     end,
 }
