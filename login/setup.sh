@@ -1,22 +1,46 @@
 #!/usr/bin/env bash
 # Makes this the login screen from the next boot, through greetd, and removes Ly. `../run.sh login` runs it.
 # Everything it installs is a root-owned copy: whoever can edit it can run commands as anyone who logs in.
-#   setup.sh install MANTLE   set it up; run again to copy a newer version
-#   setup.sh off              log in on the text console from the next boot
+#   setup.sh install   set it up; run again to copy a newer version, as the desktop's note does through pkexec
+#   setup.sh off       log in on the text console from the next boot
 set -euo pipefail
 here=$(dirname "$(readlink -f "$0")")
 [ "$(id -u)" = 0 ] || { echo "run it as root" >&2; exit 1; }
-engine=/usr/local/lib/mantle-greeter
-etc=/etc/greetd
+root=/usr/local/lib/paper-login
 
+# Replaces one file in one step: a power cut or a full disk leaves the old one.
+put() {
+    install -m644 "$1" "$2.new"
+    sync -f "$2.new"
+    mv -f "$2.new" "$2"
+}
+
+# `current` links to one of the folders `a` and `b`, each a whole login screen with its own Mantle. A new one is built and
+# checked in the other folder, then the link moves in one step, so whatever stops this leaves the old screen working.
 install_files() {
-    local owner built
-    owner=${SUDO_USER:?run it through sudo, as the person whose wallpaper it follows}
-    built=$(dirname "$(readlink -f "${1:?the path of the mantle binary to install}")")
+    local owner built new=a
+    owner=${SUDO_USER:-$(id -nu "${PKEXEC_UID:?run it through sudo, as the person whose wallpaper it follows}")}
+    built=$(dirname "$(readlink -f /usr/bin/mantle)")
     grep -q 'not starting as a greeter' "$built/mantle" || { echo "The login screen needs Mantle 0.20.0 or newer." >&2; exit 1; }
     command -v niri >/dev/null || command -v Hyprland >/dev/null || { echo "The login screen needs niri or Hyprland." >&2; exit 1; }
-    pacman -S --needed --noconfirm greetd
-    install -Dm755 -t "$engine.new" "$built/mantle" "$built/mantle-renderer"
+    pacman -Q greetd >/dev/null 2>&1 || pacman -S --noconfirm greetd
+
+    install -d -m755 "$root"
+    exec 9<"$root"
+    flock -n 9 || { echo "It is already being updated." >&2; exit 1; }
+    [ "$(readlink "$root/current")" != a ] || new=b
+    new=$root/$new
+    rm -rf "$new"
+    install -Dm755 -t "$new/engine" "$built/mantle" "$built/mantle-renderer"
+    # The two must match, and pacman replaces them one by one.
+    [ ! -e /var/lib/pacman/db.lck ] || { echo "Another update is running. Try again when it ends." >&2; exit 1; }
+    mkdir "$new/mantle"
+    cp -RL "$here"/{shell.lua,synced.lua,theme.lua,version.lua,fonts.conf,fonts,img,components,lib,modules,shaders} "$new/mantle"
+    cp "$here"/system/{niri.kdl,hyprland.lua} "$new"
+    install -m755 "$here/system/start" "$new/start"
+    chown -R root:root "$new"
+    chmod -R u=rwX,go=rX "$new"
+
     install -d -m755 /var/lib/greeter
     install -d -o greeter -g greeter /var/lib/greeter/state
     [ "$(getent passwd greeter | cut -d: -f6)" = /var/lib/greeter ] || usermod -d /var/lib/greeter greeter
@@ -28,24 +52,18 @@ install_files() {
         [ "${unit##*/}" = "*.service" ] || ln -sf /dev/null "$masks/${unit##*/}"
     done
     install -d -m755 -o "$owner" -g "$(id -gn "$owner")" /var/lib/paper-login
-
-    # Checked beside the old one, then swapped, so a broken edit never replaces a working screen.
-    local new=$etc/mantle.new
-    rm -rf "$new"
-    mkdir "$new"
-    cp -rL "$here"/{shell.lua,synced.lua,theme.lua,fonts.conf,fonts,img,components,lib,modules,shaders} "$new"
-    chown -R root:root "$new"
-    chmod -R u=rwX,go=rX "$new"
     runuser -u greeter -- env -i HOME=/var/lib/greeter PATH=/usr/bin GREETD_SOCK=none \
-        FONTCONFIG_FILE="$new/fonts.conf" "$engine.new/mantle" check -c "$new"
-    install -d -m755 "$engine"
-    mv -f "$engine.new"/* "$engine"
-    rmdir "$engine.new"
-    rm -rf "$etc/mantle"
-    mv "$new" "$etc/mantle"
-    install -m644 -t "$etc" "$here"/system/{niri.kdl,hyprland.lua,config.toml}
-    install -m755 "$here/system/start" "$etc/start"
-    install -m644 "$here/system/pam" /etc/pam.d/greetd
+        FONTCONFIG_FILE="$new/mantle/fonts.conf" "$new/engine/mantle" check -c "$new/mantle"
+    # With a config it refuses, niri starts its own default one: no login screen.
+    ! command -v niri >/dev/null || niri validate -c "$new/niri.kdl"
+
+    put "$here/system/pam" /etc/pam.d/greetd
+    sync -f "$new"
+    ln -sfn "${new##*/}" "$root/current.new"
+    mv -T "$root/current.new" "$root/current"
+    sync -f "$root"
+    # Last: from here greetd starts the link. The folders an older Paper used stay, for a greetd still running on them.
+    put "$here/system/config.toml" /etc/greetd/config.toml
 }
 
 switch_over() {
@@ -64,7 +82,7 @@ switch_over() {
 
 case ${1:-} in
     install)
-        install_files "${2:-}"
+        install_files
         switch_over
         echo "Done. Reboot to use it. Do not just log out: the old login screen can no longer log anyone in."
         echo "If it does not: Ctrl+Alt+F3, log in, then run '$(dirname "$here")/run.sh login off' and reboot."

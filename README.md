@@ -66,12 +66,14 @@ away once finished or switched off; Settings, under About, has it.
 greetd, on niri or Hyprland, whichever is installed (niri first), and lists every installed desktop.
 It needs Arch and Mantle 0.20.0 or newer.
 
-It installs `greetd`, puts root-owned copies of `login/` and Mantle in `/etc/greetd` and
-`/usr/local/lib/mantle-greeter`, checks them, and turns greetd on from the next boot. Then it turns
+It installs `greetd`, puts root-owned copies of `login/` and the packaged Mantle (`/usr/bin/mantle`) in
+`/usr/local/lib/paper-login`, checks them, and turns greetd on from the next boot. Then it turns
 Ly off and removes the `ly` package with its settings, if installed. Disable any other display manager first.
 Your open desktop stays up. Reboot to finish, since logging out goes back to a Ly that can no longer log you in.
 
-- **Updates:** the copies do not follow `./run.sh update`. Run `./run.sh login` again to copy a newer version.
+- **Updates:** the copies do not follow `./run.sh update`. When an update brings a login screen with a higher number
+  (`login/version.lua`), a note offers it: one button, one password, and it starts at the next restart. "Not now" lasts
+  until the next login. `./run.sh login` does the same by hand. If anything fails, the old login screen stays.
 - **Picture:** the login screen shows the first screen's wallpaper, copied to `/var/lib/paper-login`.
 - **If it does not start:** press Ctrl+Alt+F3, log in, run `./run.sh login off` and reboot. You then log in
   on the text console. `journalctl -b -t greeter` says what went wrong.

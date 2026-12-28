@@ -53,9 +53,11 @@ live on the user's desktop (niri or Hyprland) and reloads on every save, while t
     they require, may not use `lib.store`, `lib.wallpaper` or `lib.identity`. After a change to any of
     them, also run `FONTCONFIG_FILE=$PWD/fonts.conf mantle -c login check`. Reading a field a
     capability lacks raises, and `mantle.greeter` has no `active`, `unlocking` or `attempts`. Never
-    run `./run.sh login` for a test: it replaces the machine's login screen.
+    run `./run.sh login` for a test: it replaces the machine's login screen. Laptops copy a change here only when the push
+    also raises `login/version.lua`: each one then asks its person for a password, so raise it only for something worth that.
 11. **Every push reaches other people's laptops within a day.** `setup.sh` runs once, inside the Arch installer's
-    chroot: enable services there, never start them. `niri.kdl` updates everywhere, so it holds nothing
+    chroot: enable services there, never start them. `login/setup.sh` runs there too, and again from the desktop's note:
+    whatever stops it halfway must leave the old login screen whole. `niri.kdl` updates everywhere, so it holds nothing
     personal, and `./run.sh check` validates it.
 
 12. **The welcome handbook (`modules/welcome/`) shows at every login until finished or switched off**, for everyone. A step

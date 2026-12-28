@@ -15,7 +15,7 @@ setup)
     exec sudo "$here/setup.sh" "$@"
     ;;
 login)
-    sudo "$here/login/setup.sh" "${2:-install}" "$(command -v mantle)" || exit
+    sudo "$here/login/setup.sh" "${2:-install}" || exit
     # A running shell reloads, which copies its wallpaper to the login screen.
     touch "$here/lib/login_picture.lua"
     exit

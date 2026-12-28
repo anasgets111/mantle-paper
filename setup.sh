@@ -42,7 +42,7 @@ for group in "$@"; do
 done
 picked() { [[ " $picks " == *" $1 "* ]]; }
 picks=$*
-mantle=$(command -v mantle) || die "Install Mantle first (mantle-bin in the AUR)."
+[ -x /usr/bin/mantle ] || die "Install Mantle first (mantle-bin in the AUR)."
 
 if picked gaming; then
     # Steam takes any 32-bit Vulkan driver, and pacman's first pick can be another card's.
@@ -149,4 +149,4 @@ fi
 USER
 
 # Last, so it sees every service enabled above.
-"$here/login/setup.sh" install "$mantle"
+"$here/login/setup.sh" install

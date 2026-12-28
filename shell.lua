@@ -32,8 +32,10 @@ local prompts = require("modules.prompts")
 local welcome = require("modules.welcome")
 -- A note when a screen is plugged in.
 local plugged = require("modules.displays.plugged")
+-- A note when a push brought a newer login screen than this computer has.
+local login_update = require("modules.login_update")
 
-local surfaces = { desktop.wallpaper, desktop.overview_wallpaper, desktop.cards, modal_host, plugged }
+local surfaces = { desktop.wallpaper, desktop.overview_wallpaper, desktop.cards, modal_host, plugged, login_update }
 for _, group in ipairs({ desktop, taskbar, notifications, osd, quick, lock, startmenu, settings, updates, prompts, welcome }) do
     table.move(group.surfaces, 1, #group.surfaces, #surfaces + 1, surfaces)
 end

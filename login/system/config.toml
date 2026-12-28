@@ -4,5 +4,5 @@ vt = 7
 
 [default_session]
 # `start niri` or `start Hyprland` picks one where both are installed.
-command = "systemd-cat -t greeter /etc/greetd/start"
+command = "systemd-cat -t greeter /usr/local/lib/paper-login/current/start"
 user = "greeter"
