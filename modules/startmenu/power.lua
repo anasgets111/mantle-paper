@@ -22,13 +22,15 @@ local pending = state("startmenu.power_armed", "")
 local deadline = state("startmenu.power_at", 0)
 M.reset = { pending, deadline }
 
--- pacman dies at once on a shutdown, leaving the system half replaced. Only once packages are being
--- written: an update stuck earlier must not keep the computer on.
+-- pacman dies at once on a shutdown, leaving the system half replaced. Only while it holds its lock:
+-- a download or build that hangs must not keep the computer on.
 local function unless_updating(command)
     return function()
         local u = mantle.updates:get()
         if u and u.installing and u.install_current_step > 0 then
-            process.detach("notify-send", { "-u", "critical", "An update is installing", "Try again when it is done." })
+            process.detach("sh", { "-c", [[if [ -e /var/lib/pacman/db.lck ]; then
+                notify-send -u critical "An update is installing" "Try again when it is done."
+            else systemctl "$1"; fi]], "sh", command })
         else
             process.detach("systemctl", { command })
         end
