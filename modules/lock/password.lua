@@ -151,6 +151,8 @@ return function(opts)
     submit.submits_secure = busy:map(function(b) return not b and not opts.preview end, not opts.preview)
     submit.opacity = util.choose(busy, 0.5, 1)
     submit.align_v = "center"
+    -- Pointer-only, as in `media.lua`: a press would stop typing reaching the password after a wrong one.
+    submit.accessible_name = ""
     -- A chevron's weight sits left of its box; nudge it to the disc's optical centre.
     submit.children[2].translate = { x = 1.5 }
 

@@ -185,12 +185,19 @@ local function begin(kind, names)
     end
 end
 
+-- A power cut leaves pacman's lock behind, and yay waits for it for ever. One older than this boot has no owner.
+local CLEAR_LOCK = [[
+[ ! -e "$1" ] || [ "$(stat -c %Y "$1")" -ge "$(awk '/^btime/ { print $2 }' /proc/stat)" ] ||
+    pgrep -x pacman >/dev/null || exec pkexec rm -f "$1"]]
+
 -- Everything pending, then the ticked tools. A failed install reruns even with nothing pending.
 function S.install()
     local u = mantle.updates:get()
-    if u == nil then return end
-    local system = #u.packages > 0 or model.phase(u, run:get()) == "failed"
-    begin(system and "system" or "tools", S.tools_runnable:get())
+    if u == nil or S.faking() then return end
+    if #u.packages == 0 and model.phase(u, run:get()) ~= "failed" then return S.update_tools() end
+    process.capture("sh", { "-c", CLEAR_LOCK, "sh", "/var/lib/pacman/db.lck" }, function(_, code)
+        if code == 0 then begin("system", S.tools_runnable:get()) end
+    end)
 end
 
 function S.update_tools()

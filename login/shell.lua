@@ -1,7 +1,7 @@
 -- The login screen for greetd: the lock screen's notebook, with who logs in and which desktop starts.
 -- `setup.sh` installs a root-owned copy; nothing here runs in the desktop shell. It runs as an account
 -- with no home of yours, so it may not require `lib.store`, `lib.wallpaper` or `lib.identity`.
-fonts { "Kalam", "Noto Sans", "Noto Color Emoji" }
+fonts { "Kalam", "Noto Sans", "Noto Naskh Arabic UI", "Noto Color Emoji" }
 
 local theme = require("theme")
 local k = require("lib.paper")
@@ -162,6 +162,10 @@ local function login_status(login)
     if login.starting then return "starting\u{2026}" end
     return #login.sessions == 0 and "no desktop is installed" or nil
 end
+
+-- Nobody at the login screen: the screen goes off, as it does on the desktop. Any input lights it.
+mantle.idle:register_threshold(300, function() mantle.outputs:power_all(false) end,
+    function() mantle.outputs:power_all(true) end)
 
 return {
     panel {

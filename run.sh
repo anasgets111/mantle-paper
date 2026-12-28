@@ -26,7 +26,8 @@ update)
     # yay never removes old downloads and built packages.
     find "${XDG_CACHE_HOME:-$HOME/.cache}/yay/mantle-bin" -maxdepth 1 -type f -name 'mantle-*.tar.*' -mtime +14 -delete 2>/dev/null || true
     skipped() { notify-send "Paper was not updated" "$1" || true; exit 1; }
-    git -C "$here" fetch -q
+    # Right after waking there is no network yet, and a failed run is not repeated until the next day.
+    until git -C "$here" fetch -q; do sleep 60; done
     new=$(mktemp -d)
     trap 'git -C "$here" worktree remove --force "$new"' EXIT
     git -C "$here" worktree add -q --detach "$new" '@{upstream}'

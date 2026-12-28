@@ -185,7 +185,7 @@ end
 
 -- The first empty desk on `output`, else a fresh number on Hyprland, which creates a workspace on
 -- focus or move; niri always keeps an empty one listed.
-local function empty_desk(output)
+function M.empty_desk(output)
     local ws_state = mantle.workspaces:get() or {}
     local top = 0
     for _, o in ipairs(ws_state.outputs or {}) do
@@ -214,7 +214,7 @@ end
 
 -- Moves windows to a desk from `desk_at`; they go without the view following.
 function M.move_to(output, key, wins)
-    local id = key == "new" and empty_desk(output) or key
+    local id = key == "new" and M.empty_desk(output) or key
     if not id then return end
     for _, win in ipairs(wins) do mantle.windows:move_to_workspace(win, id) end
 end
@@ -223,7 +223,7 @@ end
 local function plus(output)
     local slot = plus_slot(output)
     local node = tab(output, slot, "new", "New page", function()
-        local id = empty_desk(output)
+        local id = M.empty_desk(output)
         if id then mantle.workspaces:focus(id) end
     end, {
         rect {

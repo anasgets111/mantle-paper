@@ -67,6 +67,7 @@ local function note(source, is_preview)
     -- While PAM checks, Allow dims and stops sending, as the lock's submit disc does.
     ok.submits_secure = busy:map(function(b) return not b and not is_preview end, not is_preview)
     ok.opacity = util.choose(busy, 0.5, 1)
+    ok.accessible_name = "" -- pointer-only, as the lock's submit disc
     ok.animate = { opacity = { duration = 120 } }
     return controls.sticky {
         width = W,

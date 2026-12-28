@@ -159,45 +159,18 @@ local function empty()
     }
 end
 
--- The wheel moves history a whole row at a time, so the top edge always starts a row and no fade
--- ever lands on a heading. Each row takes the wheel before the list does (the innermost wins).
-local view = geometry("notifications.history.view")
-local row_geo = {}
-local function geo(i)
-    row_geo[i] = row_geo[i] or geometry("notifications.history.row." .. i)
-    return row_geo[i]
-end
-local rows, notches = nil, 0
-local function snap(_, steps)
-    notches = notches + steps
-    if math.abs(notches) < 1 then return end
-    local down = notches < 0
-    notches = 0
-    local top, offset = view:get().y, M.scroll:get()
-    local target
-    for i = 1, #(rows and rows:get() or {}) do
-        local at = geo(i):get().y - top
-        if down and at > 1 then
-            target = at
-            break
-        end
-        if not down and at < -1 then target = at end
-    end
-    if target then M.scroll:scroll_to(offset + target) end
-end
-
 -- `now` is a signal of Unix time, stamped when the menu opens.
 function M.page(now)
-    rows = computed({ history.records, mantle.applications, now }, function(records, applications, t)
+    local rows = computed({ history.records, mantle.applications, now }, function(records, applications, t)
         -- Number groups and notes by position, for bounded hover names.
         local groups, count = 0, 0
-        return util.map(feed.sections(feed.groups(records, applications), t), function(r, index)
+        return util.map(feed.sections(feed.groups(records, applications), t), function(r)
             if r.kind ~= "header" then
                 groups = groups + 1
                 r.slot, r.first = groups, count + 1
                 count = count + #r.items
             end
-            return { row = r, now = t, index = index }
+            return { row = r, now = t }
         end)
     end, {})
     local has_any = history.records:map(function(r) return #r > 0 end)
@@ -248,14 +221,12 @@ function M.page(now)
                         width = "fill",
                         height = LIST_H,
                         scroll = M.scroll,
-                        geometry = view,
+                        animate = { scroll = 160 },
                         items = rows,
                         key = function(r) return r.row.key end,
                         each = function(r)
                             return rect {
                                 width = "fill",
-                                geometry = geo(r.index),
-                                on_wheel = snap,
                                 children = {
                                     r.row.kind == "header" and header_row(r.row.label) or group_row(r.row, r.now),
                                 },

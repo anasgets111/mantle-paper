@@ -10,6 +10,7 @@ local battery_name = require("components.icons").battery_name
 local tips = require("modules.taskbar.tips")
 local menus = require("modules.taskbar.menus")
 local press = require("modules.taskbar.press")
+local start = require("modules.taskbar.start")
 local phone = require("modules.phone.service")
 
 local M = {}
@@ -192,34 +193,21 @@ function M.clock(output)
     }
 end
 
--- Show desktop: Hyprland has no minimize through Mantle, so this hops to an empty workspace and back.
+-- Show desktop: neither compositor minimizes, so this hops to an empty page and back.
 local desktop_return = state("taskbar.desktop_return", "")
 
 local function show_desktop(output)
-    local w = mantle.workspaces:get()
-    if not w then return end
-    local mine, used = nil, {}
-    for _, o in ipairs(w.outputs) do
-        for _, e in ipairs(o.workspaces) do
-            if e.number then used[e.number] = e.populated end
-        end
-        if o.name == output then mine = o end
-    end
-    if not mine then return end
-    local back = desktop_return:get()
-    local here
-    for _, e in ipairs(mine.workspaces) do
-        if e.id == mine.active_workspace then here = e end
-    end
-    if back ~= "" and here and not here.populated then
+    local mine = util.find((mantle.workspaces:get() or {}).outputs, function(o) return o.name == output end)
+    local here = mine and util.find(mine.workspaces, function(e) return e.id == mine.active_workspace end)
+    if not here then return end
+    local back, to = desktop_return:get(), start.empty_desk(output)
+    if back ~= "" and not here.populated then
         desktop_return:set("")
         mantle.workspaces:focus(back)
-        return
+    elseif to and here.populated then
+        desktop_return:set(here.id)
+        mantle.workspaces:focus(to)
     end
-    local n = 1
-    while used[n] ~= nil do n = n + 1 end
-    desktop_return:set(mine.active_workspace)
-    mantle.workspaces:focus(tostring(n))
 end
 
 function M.desktop_strip(output)

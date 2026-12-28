@@ -18,7 +18,7 @@ local net, bt, audio = mantle.network, mantle.bluetooth, mantle.audio
 local LPAD, GAP = theme.quick.device_pad, theme.quick.gap
 local HEAD_H, NOTE_H, FOOT_H = theme.quick.page_head_h, theme.quick.page_note_h, theme.quick.page_foot_h
 -- Log out, restart and shut down run when this countdown ends, or at once on a second click, as
--- in the start menu. Escape, closing the sheet or clicking another line cancels.
+-- in the start menu. Closing the sheet or clicking another line cancels; niri sends it no Escape.
 local COUNTDOWN = 10
 
 M.page = state("quick.page", "")
@@ -58,7 +58,7 @@ local function power_line(a, i, width, tips, close)
     local left = armed:get() == a.key and seconds_left() or 0
     return devices.line {
         slot = "quick.power." .. a.key, width = width, index = i, tips = tips,
-        label = left > 0 and string.format("%s in %d\u{2026} Esc cancels", a.doing, left) or a.label,
+        label = left > 0 and string.format("%s in %d\u{2026} click away to stop", a.doing, left) or a.label,
         on_click = function()
             local current = armed:get()
             if a.confirm and current == "" then

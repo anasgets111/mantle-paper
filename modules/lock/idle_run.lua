@@ -68,7 +68,11 @@ mantle.clock:on_change(function(clock)
         next_stamps[armed.key] = stamps[armed.key] or math.max(clock.monotonic, started)
     end
     armed_at:set(next_stamps)
-    if armed and clock.monotonic - next_stamps[armed.key] >= armed.delay
+    -- Not while packages are being written (`modules/startmenu/power.lua`): it sleeps once they are.
+    local updates = mantle.updates:get()
+    local writing = updates and updates.installing and updates.install_current_step > 0
+    if armed and not (writing and armed.key == "suspend")
+        and clock.monotonic - next_stamps[armed.key] >= armed.delay
         and fired_at:get()[armed.key] ~= next_stamps[armed.key] then
         -- Once per arming: a terminal stage stays armed after acting.
         fired_at:set({ [armed.key] = next_stamps[armed.key] })
