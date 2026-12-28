@@ -9,6 +9,7 @@ local ui_state = require("lib.ui_state")
 local icons = require("modules.settings.icons")
 local phone_tab = require("modules.settings.pages.phone")
 local phone = require("modules.phone.service")
+local networks = require("modules.quick.networks")
 
 local bt = mantle.bluetooth
 
@@ -117,7 +118,7 @@ local function bluetooth_rows()
                     c.toggle {
                         id = "settings.bluetooth.power",
                         value = bt:map(function(b) return b.enabled end, false),
-                        on_toggle = function(on) bt:set_enabled(on) end,
+                        on_toggle = networks.set_bluetooth,
                     },
                 }),
                 rows.line({

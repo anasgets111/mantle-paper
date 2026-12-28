@@ -19,7 +19,40 @@ local function named_networks(n)
     return list
 end
 
+--- Why a join failed, in plain words. A key of the wrong length comes back as a raw D-Bus error.
+function M.join_error(e)
+    return e.message:find("wireless-security.psk", 1, true) and "a Wi-Fi password has 8 to 63 characters" or e.message
+end
+
+-- A failed join, or nil; a rejected key is asked again on the prompt's note instead.
+local function failed_join(n) return n and not n.password_ssid and n.connect_error or nil end
+
+net:on_change(function(n, was)
+    local e = failed_join(n)
+    if was and e and not failed_join(was) then
+        process.detach("notify-send", { "-a", "Wi-Fi", "-i", "network-wireless", "Couldn't join " .. e.ssid, M.join_error(e) })
+    end
+end)
+
 local function bt_name(d) return d.name ~= "" and d.name or d.mac end
+
+--- Bluetooth on or off. BlueZ refuses to power a radio that airplane mode blocks, so on lifts that first.
+function M.set_bluetooth(on)
+    if on then mantle.radio:set_blocked("bluetooth", false) end
+    bt:set_enabled(on)
+end
+
+-- A failed connect only ends `busy`, so the device is still in the unconnected list, idle.
+bt:on_change(function(b, was)
+    local trying = {}
+    for _, d in ipairs(was and was.paired_devices or {}) do trying[d.mac] = d.busy == "connecting" end
+    for _, d in ipairs(b.enabled and b.paired_devices or {}) do
+        if trying[d.mac] and not d.busy then
+            process.detach("notify-send", { "-a", "Bluetooth", "-i", "bluetooth", "Couldn't connect " .. bt_name(d),
+                "Check that it is on, nearby and not in use by another device." })
+        end
+    end
+end)
 
 -- Paired devices, connected first, then by name. The capability splits them: `paired_devices` holds
 -- only the ones not connected, so connected ones are copied in with `connected` set.
@@ -45,7 +78,7 @@ function M.key(kind, n, b)
     if kind == "wifi" then
         for _, ap in ipairs(named_networks(n)) do
             parts[#parts + 1] = ap.ssid .. (ap.active and "*" or "") .. (ap.secure and "!" or "")
-                .. math.floor((ap.strength + 12) / 25)
+                .. icons.wifi_name(ap.strength)
         end
         parts[#parts + 1] = n and n.connecting_ssid or ""
     else
@@ -65,7 +98,7 @@ local function wifi_trail(ap, joining)
     local list = {}
     if joining then list[#list + 1] = caption("joining…") end
     if ap.secure then list[#list + 1] = icons.doodle("lock", theme.icon.sm, theme.INK_SOFT) end
-    list[#list + 1] = icons.doodle("wifi-" .. math.max(0, math.min(4, math.floor((ap.strength + 12) / 25))), theme.icon.md, theme.INK)
+    list[#list + 1] = icons.doodle(icons.wifi_name(ap.strength), theme.icon.md, theme.INK)
     return list
 end
 

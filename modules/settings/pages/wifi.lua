@@ -8,6 +8,7 @@ local tips = require("modules.settings.tips")
 local icons = require("modules.settings.icons")
 local ui_state = require("lib.ui_state")
 local util = require("lib.util")
+local networks = require("modules.quick.networks")
 
 local net = mantle.network
 
@@ -187,16 +188,22 @@ local function ethernet_rows()
     }
 end
 
+-- The last failed join, until NetworkManager gets onto that network by itself.
+local function failure(n)
+    local e, dev = n.connect_error, wifi_device(n)
+    return e and not (dev and dev.connected and dev.ssid == e.ssid) and e or nil
+end
+
 local function error_row()
     return column {
         width = "fill",
-        visible = net:map(function(n) return n.connect_error ~= nil end, false),
+        visible = net:map(function(n) return failure(n) ~= nil end, false),
         children = {
             rows.line({
                 icons.glyph("warning", theme.icon.md, theme.DEEP_RED),
                 rows.label(net:map(function(n)
-                    local e = n.connect_error
-                    return e and string.format("Couldn't join %s: %s", e.ssid, e.message) or ""
+                    local e = failure(n)
+                    return e and string.format("Couldn't join %s: %s", e.ssid, networks.join_error(e)) or ""
                 end, ""), { foreground = theme.DEEP_RED }),
             }),
         },

@@ -2,14 +2,12 @@
 -- backlight, caps/num lock, layout, Wi-Fi, Bluetooth and do not disturb; battery cards come from
 -- `power.lua`. Ported from ~/.config/mantle/modules/osd/service.lua. A less important entry is
 -- dropped while a more important one shows, so a held volume key cannot swallow caps lock.
+local volume_name = require("components.icons").volume_name
+
 local osd = {}
 
 -- Every icon the OSD draws: doodle names, or a theme name where no doodle exists.
 local G = {
-    muted = "volume-muted",
-    low = "volume-low",
-    medium = "volume-medium",
-    high = "volume-high",
     mic = "mic",
     mic_off = "mic-off",
     brightness = "brightness",
@@ -56,13 +54,6 @@ local function active(devices)
     end
 end
 
-local function volume_icon(sink)
-    if sink.muted or (sink.volume or 0) <= 0 then return G.muted end
-    if sink.volume < 34 then return G.low end
-    if sink.volume < 67 then return G.medium end
-    return G.high
-end
-
 local function toggle(kind, on, what, icon, icon_off)
     osd.show(kind, { icon = on and icon or (icon_off or icon), text = what .. (on and " on" or " off"), off = not on })
 end
@@ -77,7 +68,7 @@ mantle.audio:on_change(function(audio, previous)
         if percent ~= before or sink.muted ~= was.muted then
             -- Muted keeps the level and dims it: the volume is still set, only silenced.
             osd.show("volume", {
-                icon = volume_icon(sink),
+                icon = volume_name(sink),
                 text = sink.muted and "Muted" or percent .. "%",
                 level = math.min(100, percent / MAX_VOLUME * 100),
                 -- Past 100% the sink is boosted: a pencil tick shows where 100% sits on the bar.
@@ -88,7 +79,7 @@ mantle.audio:on_change(function(audio, previous)
     end
     -- A new default output (headphones plugged in, a headset connected) says where sound now goes.
     if sink and was and sink.id ~= was.id then
-        osd.show("output", { icon = volume_icon(sink), text = sink.name })
+        osd.show("output", { icon = volume_name(sink), text = sink.name })
     end
     -- No event exists for the mic-mute key, so the source's mute flag is diffed instead.
     local source, source_was = active(audio.sources), active(previous.sources)

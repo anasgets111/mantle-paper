@@ -93,7 +93,7 @@ local PAGES = {
         title = "Bluetooth", settings = "bluetooth",
         link = function(n) return n == 0 and "Pair a device" or "Bluetooth settings" end,
         on = bt:map(function(b) return b.enabled end, false),
-        set = function(v) bt:set_enabled(v) end,
+        set = networks.set_bluetooth,
         lines = function(width, tips)
             local b = bt:get()
             if not (b and b.enabled) then return {}, "Bluetooth is off" end

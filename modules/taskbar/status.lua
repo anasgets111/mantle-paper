@@ -6,7 +6,7 @@ local util = require("lib.util")
 local quick = require("modules.quick")
 local notifications = require("modules.notifications")
 local icons = require("modules.taskbar.icons")
-local battery_name = require("components.icons").battery_name
+local kit = require("components.icons")
 local tips = require("modules.taskbar.tips")
 local menus = require("modules.taskbar.menus")
 local press = require("modules.taskbar.press")
@@ -22,7 +22,7 @@ function M.wifi_name(n)
     if not n or not n.connected then return "wifi-off" end
     if n.ssid == "Ethernet" then return "ethernet" end
     for _, d in ipairs(n.wifi_devices or {}) do
-        if d.connected then return "wifi-" .. math.max(0, math.min(4, math.floor((d.strength + 12) / 25))) end
+        if d.connected then return kit.wifi_name(d.strength) end
     end
     return "wifi-0"
 end
@@ -38,10 +38,7 @@ local function default_sink(a)
 end
 
 function M.volume_name(a)
-    local s = default_sink(a)
-    if not s or s.muted or (s.volume or 0) == 0 then return "volume-muted" end
-    local v = s.volume or 0
-    return v > 66 and "volume-high" or v > 33 and "volume-medium" or "volume-low"
+    return kit.volume_name(default_sink(a))
 end
 
 local PLUGGED = { charging = ", charging", pending_charge = ", plugged in", fully_charged = ", full" }
@@ -164,7 +161,7 @@ function M.icons(output)
                 align_v = "center",
                 visible = battery:map(function(b) return b ~= false end),
                 children = {
-                    icons.status_glyph(battery:map(battery_name)),
+                    icons.status_glyph(battery:map(kit.battery_name)),
                     k.body(battery:map(function(b) return b and (b.percent .. "%") or "" end), theme.font.label,
                         { align_v = "center" }),
                 },

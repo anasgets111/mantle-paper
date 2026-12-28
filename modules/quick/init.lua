@@ -78,12 +78,6 @@ end
 
 -- Header ----------------------------------------------------------------------------------------
 
-local function battery_icon(b)
-    local level = math.floor((b.percent + 5) / 10) * 10
-    local charging = b.state == "charging" or b.state == "fully_charged" or b.state == "pending_charge"
-    return string.format("battery-level-%d%s-symbolic", level, charging and "-charging" or "")
-end
-
 local function battery_line(b)
     if not b.present then return "Plugged in" end
     local s = b.percent .. "%"
@@ -109,7 +103,7 @@ local header = row {
     width = "fill",
     spacing = theme.spacing.md,
     children = {
-        icons.doodle_for(mantle.battery:map(function(b) return b.present and battery_icon(b) or G.ac end, G.ac), theme.icon.control),
+        icons.doodle(mantle.battery:map(function(b) return b.present and icons.battery_name(b) or G.ac end, G.ac), theme.icon.control),
         k.body(mantle.battery:map(battery_line, ""), theme.font.control, { align_v = "center", width = "fill" }),
         action_disc("settings", G.settings, "Settings", function() ui_state.toggle_modal("settings") end),
         action_disc("lock", G.lock, "Lock", function() mantle.lock:lock() end),
@@ -183,11 +177,7 @@ local volume = row {
             seed = 61,
             size = theme.control.option,
             tooltip = "Mute",
-            icon = mantle.audio:map(function(a)
-                local s = sink_of(a)
-                if not s or s.muted or (s.volume or 0) <= 0 then return G.volume_muted end
-                return s.volume < 50 and G.volume_low or G.volume_high
-            end, G.volume_high),
+            icon = mantle.audio:map(function(a) return icons.volume_name(sink_of(a)) end, "volume-high"),
             on_click = function()
                 local s = sink_of(mantle.audio:get())
                 if s then mantle.audio:toggle_mute(s.id) end

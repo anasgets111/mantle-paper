@@ -597,6 +597,15 @@ function M.battery_name(b)
     return "battery-" .. math.max(0, math.min(4, math.floor((b.percent + 12) / 25)))
 end
 
+--- The doodle for a Wi-Fi `strength`, 0 to 100.
+function M.wifi_name(strength) return "wifi-" .. math.max(0, math.min(4, math.floor((strength + 12) / 25))) end
+
+--- The doodle for an audio sink's volume.
+function M.volume_name(sink)
+    local v = sink and not sink.muted and sink.volume or 0
+    return v <= 0 and "volume-muted" or v > 66 and "volume-high" or v > 33 and "volume-medium" or "volume-low"
+end
+
 -- Freedesktop symbolic names to doodles. Battery and wifi levels are matched by pattern below.
 local SYMBOLIC = {
     ["network-wireless"] = "wifi-4",

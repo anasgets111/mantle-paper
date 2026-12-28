@@ -9,6 +9,7 @@ local icons = require("components.icons")
 local idle = require("modules.lock.idle")
 local scheme = require("lib.scheme")
 local nightlight = require("modules.nightlight")
+local networks = require("modules.quick.networks")
 local pages = require("modules.quick.pages")
 local phone = require("modules.quick.phone")
 local recording = require("modules.recorder.service").recording
@@ -160,7 +161,11 @@ end, false)
 local wifi_on = computed({ network, wifi_switched_off }, function(n, hard)
     return n ~= nil and n.wifi_enabled and n.wifi_present and not hard
 end, false)
+-- The flat `ssid` reads "Ethernet" with a cable in.
+local function wifi_ssid(n) return n.wifi_devices[1] and n.wifi_devices[1].ssid end
 local bt_on = mantle.bluetooth:map(function(b) return b.enabled end, false)
+-- A radio that moved is no longer waiting for the click.
+for _, on in ipairs({ wifi_on, bt_on }) do on:on_change(function() turning:set("") end) end
 local dnd_on = mantle.notifications:map(function(n) return n.dnd end, false)
 local airplane_on = mantle.radio:map(function(r)
     if #r.radios == 0 then return false end
@@ -173,14 +178,15 @@ local dark_on = scheme.current:map(function(v) return v == "dark" end)
 local profile = mantle.power:map(function(p) return p.active_profile or "" end, "")
 
 
-local count = computed({ network, mantle.bluetooth, mantle.power, mantle.radio, nightlight.supported, phone.available }, function(n, b, p, r, night, linked)
+-- Which of the others show. Each has a default, so `count` never waits for a capability this
+-- computer lacks: `mantle.radio` stays nil without a radio.
+local has_wifi = network:map(function(n) return n.wifi_present end, false)
+local has_bluetooth = mantle.bluetooth:map(function(b) return b.available end, false)
+local has_profiles = mantle.power:map(function(p) return p.profiles ~= nil and #p.profiles > 1 end, false)
+local has_radio = mantle.radio:map(function(r) return #r.radios > 0 end, false)
+local count = computed({ has_wifi, has_bluetooth, has_profiles, has_radio, nightlight.supported, phone.available }, function(...)
     local c = 4 -- Do not disturb, Keep awake, Dark style and Record always show.
-    if night then c = c + 1 end
-    if n and n.wifi_present then c = c + 1 end
-    if b and b.available then c = c + 1 end
-    if p and p.profiles and #p.profiles > 1 then c = c + 1 end
-    if r and #r.radios > 0 then c = c + 1 end
-    if linked then c = c + 1 end
+    for _, shown in ipairs({ ... }) do c = c + (shown and 1 or 0) end
     return c
 end)
 
@@ -201,9 +207,9 @@ return {
                     if hard then return "Blocked by switch" end
                     if not (n and n.wifi_enabled) then return "" end
                     if n.connecting_ssid then return "Joining " .. n.connecting_ssid .. "…" end
-                    return n.ssid and n.ssid ~= "Ethernet" and n.ssid or "No network"
+                    return wifi_ssid(n) or "No network"
                 end, "")),
-                visible = network:map(function(n) return n.wifi_present end, false),
+                visible = has_wifi,
                 on_click = function()
                     local n = network:get()
                     if not n then return end
@@ -222,12 +228,12 @@ return {
                     if n == 1 then return name ~= "" and name or "1 device" end
                     return n > 0 and n .. " devices" or "On"
                 end, "")),
-                visible = mantle.bluetooth:map(function(b) return b.available end, false),
+                visible = has_bluetooth,
                 on_click = function()
                     local b = mantle.bluetooth:get()
                     if not b then return end
                     ask("bluetooth", not b.enabled)
-                    mantle.bluetooth:set_enabled(not b.enabled)
+                    networks.set_bluetooth(not b.enabled)
                 end,
             },
             tile {
@@ -250,7 +256,7 @@ return {
                 -- "Balanced" is the resting mode; the other two are a choice someone made.
                 on = profile:map(function(p) return p ~= "" and p ~= "balanced" end),
                 status = profile:map(function(p) return pages.PROFILE_NAMES[p] or p end),
-                visible = mantle.power:map(function(p) return p.profiles ~= nil and #p.profiles > 1 end, false),
+                visible = has_profiles,
                 details = "profile",
             },
             tile {
@@ -258,7 +264,7 @@ return {
                 icon = G.airplane,
                 on = airplane_on,
                 status = airplane_on:map(function(v) return v and "Radios off" or "Off" end),
-                visible = mantle.radio:map(function(r) return #r.radios > 0 end, false),
+                visible = has_radio,
                 on_click = function() mantle.radio:set_all_blocked(not airplane_on:get()) end,
             },
             tile {
@@ -306,7 +312,8 @@ return {
         tiles[1] = tips.wrap(tiles[1], "quick.tile.wifi", function()
             local n = network:get()
             if not (n and n.wifi_enabled) then return "Wi-Fi is off" end
-            return n.ssid and n.ssid ~= "Ethernet" and "Connected to " .. n.ssid or "Wi-Fi is on, no network joined"
+            local ssid = wifi_ssid(n)
+            return ssid and "Connected to " .. ssid or "Wi-Fi is on, no network joined"
         end)
         return tiles
     end,
