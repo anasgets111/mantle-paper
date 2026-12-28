@@ -19,7 +19,7 @@ local function switch_source()
     local known = saved.side ~= nil
     saved = util.with(saved, "side", side)
     -- Once: before `side`, a start on the charger could save power-saver as the charger's own mode.
-    if not known then saved.ac = nil end
+    if not known and (saved.ac or {}).profile == "power-saver" then saved.ac = nil end
     if not known and side == "ac" and power.active_profile == "power-saver" and store.power_source_adapt:get() then
         mantle.power:set_profile("balanced")
     end

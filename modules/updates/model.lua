@@ -316,7 +316,8 @@ function M.look(phase, u, run, ctx)
     elseif phase == "check_failed" then
         look.glyph, look.title, look.warning = "warning", "Couldn't check for updates",
             M.plain(u.check_error)
-        look.stale = checked ~= nil and ctx.now - checked > 3 * 86400
+        -- One failure is a laptop that has just started, before its Wi-Fi.
+        look.stale = checked ~= nil and u.consecutive_check_failures > 1 and ctx.now - checked > 3 * 86400
     else
         look.detail = checked and ("checked " .. M.ago(checked, ctx.now)) or "not checked yet"
     end

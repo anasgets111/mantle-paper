@@ -272,16 +272,9 @@ local function todo_card(output, max_height)
     }
 end
 
--- Each screen's copy keeps its own draft: once typing ends, the others get what was written.
-local note_target, note_typed = focus_target("desk.note"), nil
-note_focus:map(function(on) return on end):on_change(function(on)
-    if on or not note_typed then return end
-    note_target:set_text(note_typed)
-    note_typed = nil
-end)
-
 -- A yellow sticky note she types straight onto; saved a second after the last key.
-local note_card = card {
+-- Each screen's copy keeps its own draft, so the others are sent what is written.
+local function note_card(output) return card {
     width = CARD_W,
     height = NOTE_H,
     seed = 404,
@@ -306,18 +299,20 @@ local note_card = card {
                 selection = { background = theme.SELECTION },
                 accessible_name = "Sticky note",
                 focused = note_focus,
-                focus_target = note_target,
+                focus_target = focus_target("desk.note." .. output),
                 disabled = release,
                 focus_ring = false,
                 escape = "blur",
                 on_change = function(text)
-                    note_typed = text
                     desk:set("note", text)
+                    for _, screen in ipairs(mantle.screens:get()) do
+                        if screen.name ~= output then focus_target("desk.note." .. screen.name):set_text(text) end
+                    end
                 end,
             },
         },
     },
-}
+} end
 
 local function fmt_us(us)
     if not us then return "0:00" end
@@ -626,7 +621,7 @@ M.cards = panel {
             children = {
                 draggable("clock", clock_card, output),
                 draggable("quote", quote_card, output),
-                draggable("note", note_card, output),
+                draggable("note", note_card(output), output),
                 draggable("music", music_card, output),
                 draggable("todo", todo_card(output, max_height), output),
             },
