@@ -20,8 +20,8 @@ local HOVER = hover("notifications.stack")
 -- The quick-settings sheet opens in this corner; the stack steps aside and waits while it is up.
 local quick_open = quick.is_open or false
 
--- Expiry waits while the stack is read or hidden behind quick settings.
-computed({ HOVER, quick_open }, function(hovered, covered) return hovered or covered end)
+-- Expiry waits while the stack is read, answered or hidden behind quick settings.
+computed({ HOVER, quick_open, st.reply_pending }, function(hovered, covered, pending) return hovered or covered or pending end)
     :on_change(function(hold) mantle.notifications:hold_expiry(hold and 300 or 0) end)
 
 -- The newest unseen notes, oldest first so the newest lands at the bottom.
@@ -45,16 +45,28 @@ local notes = computed({ mantle.notifications, st.seen, st.center_open, st.locke
         return out
     end, {})
 
+-- A note's field takes its text along when the note leaves; a kept draft would hold the keyboard.
+notes:on_change(function(shown)
+    local key = st.draft:get().key
+    if key ~= "" and not util.find(shown, function(item) return feed.key(item.n) == key end) then
+        st.draft:set({ key = "", text = "" })
+    end
+end)
+
+-- Seconds each critical note has been on screen, not since it arrived: it may have come while locked.
+local on_screen = {}
 -- Once a second. A hovered stack is being read, so it waits as the expiry hold does.
-mantle.clock:on_change(function(clock)
+mantle.clock:on_change(function()
     if HOVER:get() then return end
-    local seen = st.seen:get()
-    for _, n in ipairs((mantle.notifications:get() or {}).feed or {}) do
-        if n.urgency == "critical" and not seen[feed.key(n)]
-            and clock.time - n.timestamp >= CRITICAL_POPUP_SECONDS then
-            st.hide(n)
+    local counted = {}
+    for _, item in ipairs(notes:get()) do
+        if item.n.urgency == "critical" then
+            local key = feed.key(item.n)
+            counted[key] = (on_screen[key] or 0) + 1
+            if counted[key] >= CRITICAL_POPUP_SECONDS then st.hide(item.n) end
         end
     end
+    on_screen = counted
 end)
 
 return panel {
@@ -77,8 +89,9 @@ return panel {
     child = column {
         width = "fill",
         height = "fill",
+        -- Too many to fit: the oldest runs off the top, never the newest off the bottom.
+        align_v = "end",
         children = {
-            rect { height = "fill" },
             column {
                 width = "fill",
                 padding = { left = theme.spacing.page, right = theme.spacing.section, top = theme.spacing.xxl, bottom = theme.spacing.section },

@@ -1,7 +1,7 @@
 -- Notifications page under two tabs: do not disturb and a sound per urgency, then a mute box per
--- app that has sent something. Muted apps
--- live in `lib/store.lua` (`muted_apps`, a list of desktop ids or app names) for the notification
--- centre to read; the engine silences their sounds.
+-- app that has sent something: no popups and no sound, only the date menu. Muted apps live in
+-- `lib/store.lua` (`muted_apps`, a list of desktop ids or app names) for the notification centre to
+-- read; the engine silences their sounds.
 local paths = require("lib.paths")
 local theme = require("theme")
 local c = require("components.controls")
@@ -41,7 +41,7 @@ local senders = computed({ notes, history.records, store.muted_apps, mantle.appl
         if key and key ~= "" and not seen[key] then
             seen[key] = true
             local entry = apps.entry(applications, key)
-            list[#list + 1] = { key = key, name = name, icon = icon or (entry and entry.icon) }
+            list[#list + 1] = { key = key, name = (entry and entry.name) or name, icon = icon or (entry and entry.icon) }
         end
     end
     for _, source in ipairs({ n and n.feed or {}, saved or {} }) do
@@ -105,7 +105,7 @@ local function app_rows()
                 }, {
                     c.checkbox_row {
                         id = "settings.notifications.mute." .. app.key,
-                        label = "mute sounds",
+                        label = "mute",
                         value = store.muted_apps:map(function(m) return util.index_of(m, app.key) ~= nil end),
                         on_toggle = function(on) set_muted(app.key, on) end,
                     },
@@ -125,7 +125,7 @@ return {
         local general = {
             rows.heading("Interruptions"),
             rows.line({ rows.label("Do not disturb") }, {
-                rows.caption(notes:map(function(n) return n.dnd and "only critical ones make a sound" or "" end, "")),
+                rows.caption(notes:map(function(n) return n.dnd and "only critical ones show" or "" end, "")),
                 c.toggle {
                     id = "settings.notifications.dnd",
                     value = notes:map(function(n) return n.dnd end, false),

@@ -53,6 +53,11 @@ action("notifications.toggle_center", function()
 end)
 
 local showing = st.center_open
+showing:on_change(function(open_now)
+    if open_now then return end
+    st.mark_all_seen()
+    history.mark_read()
+end)
 
 -- Built per surface: a node belongs to one.
 local function menu()

@@ -44,10 +44,7 @@ end
 -- One draft at a time; the key keeps a draft typed on one note from holding the keyboard for another.
 M.draft = state("notifications.reply_draft", { key = "", text = "" })
 
-M.reply_pending = computed({ M.draft, mantle.notifications }, function(draft, inbox)
-    return draft.text:find("%S") ~= nil
-        and util.find(inbox.feed, function(n) return feed.key(n) == draft.key end) ~= nil
-end, false)
+M.reply_pending = M.draft:map(function(draft) return draft.text:find("%S") ~= nil end)
 
 function M.send_reply(notification, text)
     if not (text or ""):find("%S") then return end

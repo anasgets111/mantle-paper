@@ -7,7 +7,8 @@ local feed = require("modules.notifications.feed")
 local util = require("lib.util")
 
 local PATH = paths.state("state-notifications.json")
-local LIMIT = 100
+-- As many as the feed holds: with fewer, `sync` would add the rest back on every push.
+local LIMIT = 200
 
 local store = persistent_table {
     path = PATH,
@@ -101,12 +102,17 @@ function M.dismiss_all()
     M.dismiss(rows())
 end
 
+-- What the date menu showed while open is read too.
+function M.mark_read()
+    if loaded() then store:set("last_opened", os.time()) end
+end
+
 -- Opening the date menu reads everything and prunes what a day has made stale.
 function M.mark_opened()
     local now = os.time()
     if loaded() then
         M.dismiss(util.filter(rows(), function(r) return feed.stale(r, now) end))
-        store:set("last_opened", now)
+        M.mark_read()
     end
 end
 

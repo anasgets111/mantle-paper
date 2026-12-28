@@ -1,6 +1,6 @@
 -- The date menu's left page: a ruled notepad of notification history grouped by app, in urgent /
 -- today / earlier sections, with dismiss per note, per app and for everything, and do-not-disturb.
--- Hover and tooltip names come from a row's position (at most 100 notes), never a notification id.
+-- Hover and tooltip names come from a row's position (at most 200 notes), never a notification id.
 local theme = require("theme")
 local k = require("lib.paper")
 local controls = require("components.controls")
