@@ -16,7 +16,7 @@ install_files() {
     grep -q 'not starting as a greeter' "$built/mantle" || { echo "The login screen needs Mantle 0.20.0 or newer." >&2; exit 1; }
     command -v niri >/dev/null || command -v Hyprland >/dev/null || { echo "The login screen needs niri or Hyprland." >&2; exit 1; }
     pacman -S --needed --noconfirm greetd
-    install -Dm755 -t "$engine" "$built/mantle" "$built/mantle-renderer"
+    install -Dm755 -t "$engine.new" "$built/mantle" "$built/mantle-renderer"
     install -d -m755 /var/lib/greeter
     install -d -o greeter -g greeter /var/lib/greeter/state
     [ "$(getent passwd greeter | cut -d: -f6)" = /var/lib/greeter ] || usermod -d /var/lib/greeter greeter
@@ -25,7 +25,7 @@ install_files() {
     rm -rf "$masks"
     install -d -m755 "$masks"
     for unit in xdg-desktop-portal.service /etc/systemd/user/*.target.wants/*.service; do
-        [ "${unit##*/}" = "*.service" ] || ln -s /dev/null "$masks/${unit##*/}"
+        [ "${unit##*/}" = "*.service" ] || ln -sf /dev/null "$masks/${unit##*/}"
     done
     install -d -m755 -o "$owner" -g "$(id -gn "$owner")" /var/lib/paper-login
 
@@ -37,7 +37,10 @@ install_files() {
     chown -R root:root "$new"
     chmod -R u=rwX,go=rX "$new"
     runuser -u greeter -- env -i HOME=/var/lib/greeter PATH=/usr/bin GREETD_SOCK=none \
-        FONTCONFIG_FILE="$new/fonts.conf" "$engine/mantle" check -c "$new"
+        FONTCONFIG_FILE="$new/fonts.conf" "$engine.new/mantle" check -c "$new"
+    install -d -m755 "$engine"
+    mv -f "$engine.new"/* "$engine"
+    rmdir "$engine.new"
     rm -rf "$etc/mantle"
     mv "$new" "$etc/mantle"
     install -m644 -t "$etc" "$here"/system/{niri.kdl,hyprland.lua,config.toml}

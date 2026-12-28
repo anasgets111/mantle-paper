@@ -95,6 +95,12 @@ function util.trim(text)
     return (tostring(text or ""):gsub("^%s+", ""):gsub("%s+$", ""))
 end
 
+-- The first `count` characters; `sub` cuts bytes and would split an Arabic or accented letter.
+function util.first_letters(text, count)
+    local stop = utf8.offset(text, count + 1)
+    return stop and text:sub(1, stop - 1) or text
+end
+
 -- 1024-based units.
 local BYTE_UNITS = { "B", "KiB", "MiB", "GiB", "TiB" }
 function util.bytes(count)

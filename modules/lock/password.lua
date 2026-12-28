@@ -96,17 +96,23 @@ return function(opts)
     local feedback = source:map(function(s)
         local status = opts.status and opts.status(s)
         if status then return status end
-        if s and s.authenticating then return "checking\u{2026}" end
         local err = s and s.error or ""
-        local notes = s and s.messages or {}
-        if err ~= "" then
-            err = ERROR_TEXT[err] or err
-            -- What PAM said before the first question, such as a lockout, explains a login's error.
-            return opts.capability == "greeter" and #notes > 0 and notes[#notes].text .. "\n" .. err or err
+        -- PAM's own lines, such as a lockout and its minutes: its verdict alone reads as a typing
+        -- mistake. A retry sends them again.
+        local said = {}
+        for _, note in ipairs(s and s.messages or {}) do
+            local text = util.trim(note.text)
+            if text ~= "" and not util.index_of(said, text) then said[#said + 1] = text end
         end
         local question = asked(s)
-        if question ~= "" then return question end
-        return #notes > 0 and notes[#notes].text or opts.idle or ""
+        if #said > 0 then
+            if err ~= "" and not ERROR_TEXT[err] then said[#said + 1] = err end
+            if question ~= "" then said[#said + 1] = question end
+            return table.concat(said, " ")
+        end
+        if s and s.authenticating then return "checking\u{2026}" end
+        if err ~= "" then return ERROR_TEXT[err] or err end
+        return question ~= "" and question or opts.idle or ""
     end, opts.idle or "")
 
     -- Room for the submit disc beside it, when there is one.
@@ -173,7 +179,8 @@ return function(opts)
                     font_weight = theme.BOLD,
                     width = "fill",
                     wrap = "word",
-                    max_lines = 2,
+                    -- A lockout says how long it lasts at the end.
+                    max_lines = 4,
                     foreground = util.choose(failed, theme.DEEP_RED, theme.INK_SOFT),
                 }),
                 caps,

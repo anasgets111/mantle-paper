@@ -119,6 +119,38 @@ local function notify(args)
     process.detach("notify-send", util.concat({ "-a", "Screen Recorder", "-i", "media-record" }, args))
 end
 
+local function session_of(payload)
+    return ((payload or {}).sessions or {})[NAME]
+end
+
+local start_check = nil
+
+-- The recorder answered: `error` is why it did not come up, `nil` that it did.
+local function answered(error)
+    if start_check then start_check:cancel() end
+    start_check = nil
+    starting:set(false)
+    if error then
+        -- It never came up, so a pending cancel has nothing to stop.
+        cancelled:set(false)
+        notify({ "-u", "critical", "Recording didn't start", error })
+    end
+end
+
+-- The same start error twice running is no change, so nothing is pushed for the second.
+local function check_start()
+    start_check = timer(2000, function()
+        start_check = nil
+        local session = session_of(mantle.processes:get())
+        if starting:get() and not (session and session.running) then
+            local error = session and session.start_error or ""
+            answered(error ~= "" and error or "The recorder did not start")
+        end
+    end)
+end
+-- A reload drops the timer, and a `slurp` with its callback, but keeps `starting`.
+if starting:get() then check_start() end
+
 local function launch(target, output, label)
     local settings = M.settings
     local dir = M.directory:get() ~= "" and M.directory:get() or FALLBACK_DIRECTORY
@@ -142,6 +174,7 @@ local function launch(target, output, label)
     began_at:set(mantle.clock:now())
     starting:set(true)
     recorder:start("gpu-screen-recorder", args)
+    check_start()
 end
 
 -- `region` puts `slurp` on screen first; `-o` lets a click take a whole output. Its stdout is the
@@ -215,9 +248,10 @@ end)
 local function announce_saved(exit_code)
     local path = output_path:get()
     if path == "" then return end
-    if exit_code ~= nil and exit_code ~= 0 then
-        notify({ "-u", "critical", "Recording failed",
-            string.format("gpu-screen-recorder exited %d; see `mantle log`", exit_code) })
+    -- `nil` is a signal: killed or crashed, so the file has no index.
+    if exit_code ~= 0 then
+        notify({ "-u", "critical", "Recording failed", string.format("gpu-screen-recorder %s; see `mantle log`",
+            exit_code and "exited " .. exit_code or "stopped unexpectedly") })
         return
     end
     local duration = format_elapsed(elapsed_at(mantle.clock:now()))
@@ -242,28 +276,24 @@ local function announce_saved(exit_code)
     end)
 end
 
-local function session_of(payload)
-    return ((payload or {}).sessions or {})[NAME]
-end
-
 -- Both edges the Supervisor reports: it came up, or `start_error` says why it did not.
 mantle.processes:on_change(function(current, previous)
     local was, now = session_of(previous), session_of(current)
     if now == nil then return end
     if now.running then
-        starting:set(false)
+        answered()
         -- The press arrived before there was a process to signal; this is the first moment there is.
         if cancelled:get() then
             cancelled:set(false)
+            -- Nothing to announce: this early the signal can kill it before it writes a file.
+            output_path:set("")
             recorder:signal("INT")
         end
         return
     end
     -- The edge, not the field: `start_error` stays set until the next `start`.
     if now.start_error ~= "" and now.start_error ~= ((was or {}).start_error or "") then
-        starting:set(false)
-        cancelled:set(false)
-        notify({ "-u", "critical", "Recording didn't start", now.start_error })
+        answered(now.start_error)
     end
     if was ~= nil and was.running then
         announce_saved(now.exit_code)

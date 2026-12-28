@@ -4,6 +4,7 @@ local apps = require("lib.apps")
 local menu_component = require("components.menu")
 local settings = require("modules.settings")
 local tasks = require("modules.taskbar.tasks")
+local util = require("lib.util")
 
 local M = {}
 
@@ -111,6 +112,12 @@ function M.open_tray(item, rect_)
     mantle.tray:menu_will_show(item.id, 0)
     toggle("tray:" .. item.id, rect_, tray_items(item.id, item.menu), { title = M.tray_label(item) })
 end
+
+-- An app that quits takes its menu along.
+mantle.tray:on_change(function(tray)
+    local id = menu.is_open:get() and (opened_for or ""):match("^tray:(.*)$")
+    if id and not util.find(tray and tray.items or {}, function(item) return item.id == id end) then menu.close() end
+end)
 
 -- The status icons' settings pages, opened in the settings notebook.
 function M.open_settings(rect_)

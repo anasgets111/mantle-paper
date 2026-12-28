@@ -20,6 +20,7 @@ local wallpaper = require("lib.wallpaper")
 local settings = require("modules.settings")
 local nightlight = require("modules.nightlight")
 local idle = require("modules.lock.idle")
+local prompting = require("modules.lock.layout")
 
 local T = theme.welcome
 local HELP_APP = "rustdesk"
@@ -119,8 +120,11 @@ wallpaper.picked:on_change(function(picked)
     if picked then saved:set("background", true) end
 end)
 -- Done once they are back in the language they started from, so nobody is left typing the wrong letters.
-local home
+local home, last
 mantle.keyboard:map(function(s) return s.active_layout_index end, -1):on_change(function(now, before)
+    -- A password prompt switches by itself, then back.
+    if prompting:get() then return end
+    before, last = last or before, now
     -- The first push only says which layout the session starts in.
     if before == -1 or now == before then return end
     home = home or before

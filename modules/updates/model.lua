@@ -26,6 +26,7 @@ local EXIT_REASONS = { [126] = "Authorization cancelled", [127] = "No password p
 local REBOOT = { systemd = true, glibc = true, ["amd-ucode"] = true, ["intel-ucode"] = true }
 
 function M.needs_reboot(name)
+    if name:find("%-headers$") or name:find("%-docs$") then return false end
     return REBOOT[name] == true or name:find("^linux") ~= nil or name:find("^nvidia") ~= nil
 end
 

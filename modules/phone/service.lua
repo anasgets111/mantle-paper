@@ -40,7 +40,8 @@ end
 
 local function by_name(a, b)
     local x, y = a.name:lower(), b.name:lower()
-    return x ~= y and x < y or a.id < b.id
+    if x ~= y then return x < y end
+    return a.id < b.id
 end
 
 --- The devices in `group`, by name.

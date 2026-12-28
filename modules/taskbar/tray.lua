@@ -1,6 +1,7 @@
 -- System tray: one small ink icon per item, passive ones hidden. Left click activates (or opens the
 -- menu when the item is only a menu), right click opens its DBusMenu on a sticky note.
 local theme = require("theme")
+local util = require("lib.util")
 local k = require("lib.paper")
 local menus = require("modules.taskbar.menus")
 local icons = require("modules.taskbar.icons")
@@ -35,12 +36,13 @@ local function face(item)
     if file and file ~= "" then
         return icons.pixmap(file, SIZE)
     end
-    return k.hand(string.upper((menus.tray_label(item)):sub(1, 1)), theme.font.xl, { align_h = "center", align_v = "center" })
+    return k.hand(util.first_letters(menus.tray_label(item), 1):upper(), theme.font.xl, { align_h = "center", align_v = "center" })
 end
 
 local function tray_item(output, item)
     local slot = "taskbar.tray." .. output .. "." .. item.id
     local hovered = hover(slot)
+    local rest = 0
     return tips.wrap(rect {
         width = SIZE + theme.bar.tray_pad,
         height = "fill",
@@ -60,7 +62,13 @@ local function tray_item(output, item)
             end
         end,
         on_drag = press.track(slot),
-        on_wheel = function(_, steps) mantle.tray:scroll(item.id, math.floor(steps + 0.5), "vertical") end,
+        on_wheel = function(_, steps)
+            -- A touchpad sends fractions, which add up to whole steps; turning back starts over.
+            local total = (rest * steps < 0 and 0 or rest) + steps
+            local whole = math.modf(total + (total < 0 and -1e-4 or 1e-4))
+            rest = total - whole
+            if whole ~= 0 then mantle.tray:scroll(item.id, math.floor(whole), "vertical") end
+        end,
         children = {
             rect {
                 align_h = "center",
@@ -79,7 +87,7 @@ local function tray_item(output, item)
     }, slot, function()
         -- The sender's own tooltip when it has one (first line: some send a paragraph), else its name.
         local said = (item.tooltip or ""):match("^[^\n]*") or ""
-        return said ~= "" and said:sub(1, 80) or menus.tray_label(item)
+        return said ~= "" and util.first_letters(said, 80) or menus.tray_label(item)
     end)
 end
 
