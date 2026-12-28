@@ -1,10 +1,8 @@
 -- The desktop picture, per output: `store.wallpapers` holds a `default` entry for every display and
 -- an override per output name, each `{ path?, fit? }`. A field an output leaves out comes from the
--- default, then from the single `wallpaper_path`/`wallpaper_fit` the shell kept before, then the
--- paper default. Drawn by `modules/desktop.lua` and the lock cover, picked on Settings > Appearance.
+-- default, then the paper default. Drawn by `modules/desktop.lua` and the lock cover, picked on Settings > Appearance.
 -- A missing file or a failed decode shows the paper default. The picker's folder (`W.folder_path`,
 -- set on that page) is listed live through `mantle.folders`; nothing scans it.
-local STORE = require("lib.paths").state("state.json")
 local k = require("lib.paper")
 local util = require("lib.util")
 local store = require("lib.store")
@@ -41,7 +39,7 @@ end)
 
 -- Choose the picker's folder: absolute or `~/...`; `""` goes back to the default. False when refused.
 function W.set_folder(path)
-    path = (path or ""):gsub("^%s+", ""):gsub("%s+$", "")
+    path = util.trim(path)
     if path == "~" or path:sub(1, 2) == "~/" then path = HOME .. path:sub(2) end
     if #path > 1 then path = path:gsub("/+$", "") end
     if path ~= "" and path:sub(1, 1) ~= "/" then return false end
@@ -56,32 +54,32 @@ local function is_fit(fit)
     return util.find(W.FITS, function(f) return f[1] == fit end) ~= nil
 end
 
--- What an output shows: `output` nil (or unknown) reads the default entry. Pure, for the checks.
-function W.resolve(all, legacy_path, legacy_fit, output, bad)
+-- What an output shows: `output` nil (or unknown) reads the default entry.
+function W.resolve(all, output, bad)
     all = all or {}
     local own, default = (output and all[output]) or {}, all.default or {}
-    local path = own.path or default.path or legacy_path or ""
-    local fit = own.fit or default.fit or legacy_fit
+    local path = own.path or default.path or ""
+    local fit = own.fit or default.fit
     if path == "" or (bad or {})[path] then path = W.DEFAULT end
     return path, is_fit(fit) and fit or "cover"
 end
 
-local inputs = { store.wallpapers, store.wallpaper_path, store.wallpaper_fit, broken }
+local inputs = { store.wallpapers, broken }
 local paths, fits = {}, {}
 
 -- The picture and fit `output` shows; nil for every display's default.
 function W.path_of(output)
     local key = output or ""
-    paths[key] = paths[key] or computed(inputs, function(all, lp, lf, bad)
-        return (W.resolve(all, lp, lf, output, bad))
+    paths[key] = paths[key] or computed(inputs, function(all, bad)
+        return (W.resolve(all, output, bad))
     end, W.DEFAULT)
     return paths[key]
 end
 
 function W.fit_of(output)
     local key = output or ""
-    fits[key] = fits[key] or computed(inputs, function(all, lp, lf)
-        local _, fit = W.resolve(all, lp, lf, output, {})
+    fits[key] = fits[key] or computed(inputs, function(all)
+        local _, fit = W.resolve(all, output, {})
         return fit
     end, "cover")
     return fits[key]
@@ -90,11 +88,10 @@ end
 -- What `target` (a signal of an output name, `""` for every display) shows, as "path\nfit": a
 -- string, so a map of it changes only when the answer does.
 function W.shown(target)
-    return computed({ target, store.wallpapers, store.wallpaper_path, store.wallpaper_fit, broken },
-        function(t, all, lp, lf, bad)
-            local path, fit = W.resolve(all, lp, lf, t ~= "" and t or nil, bad)
-            return path .. "\n" .. fit
-        end, W.DEFAULT .. "\ncover")
+    return computed({ target, store.wallpapers, broken }, function(t, all, bad)
+        local path, fit = W.resolve(all, t ~= "" and t or nil, bad)
+        return path .. "\n" .. fit
+    end, W.DEFAULT .. "\ncover")
 end
 
 -- Each output's image load: a failed decode marks its path broken for every output showing it.
@@ -119,22 +116,6 @@ W.overrides = store.wallpapers:map(function(all)
     table.sort(list)
     return list
 end)
-
--- The table reads its defaults until the file's first push: a write before then would replace the
--- stored entries. Once loaded, the single pre-per-output choice moves into `default`.
-local function loaded()
-    local s = mantle.storage:get()
-    return s ~= nil and s.contents ~= nil and s.contents[STORE] ~= nil
-end
-local function migrate()
-    if not loaded() or (store.wallpapers:get() or {}).default then return end
-    store:set("wallpapers", util.with(store.wallpapers:get() or {}, "default", {
-        path = store.wallpaper_path:get() or "",
-        fit = store.wallpaper_fit:get() or "cover",
-    }))
-end
-mantle.storage:on_change(migrate)
-migrate()
 
 -- Set `field` for `target` (an output name), or for every display (nil): the default changes and
 -- every output's own value of that field is dropped, so all displays agree.

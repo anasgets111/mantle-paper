@@ -15,7 +15,7 @@ live on the user's desktop (niri or Hyprland) and reloads on every save, while t
   context menu on a popup, with submenus), `components/modal.lua` + `modules/modal_host.lua`,
   `lib/ui_state.lua` (`active_modal`, `toggle_modal`, `close_modal`, `on_modal_close`),
   `lib/apps.lua` (pins, launch, entry lookup), `lib/store.lua`, `lib/util.lua`,
-  `lib/identity.lua` (user full name/host), `lib/compositor.lua` (logout and DPMS per compositor).
+  `lib/identity.lua` (user full name/host), `lib/compositor.lua` (logout per compositor).
 - Mantle API: the engine's `lua-meta/*.lua` stubs are the exact truth for every node property,
   signal and capability; its `docs/` explain them. Never guess a property name; grep the stubs.
 
@@ -72,7 +72,7 @@ live on the user's desktop (niri or Hyprland) and reloads on every save, while t
 - Tray: call `mantle.tray:menu_will_show(...)` before showing a dbusmenu; children can be lazy.
 - Reboot, poweroff, suspend: `process.detach("systemctl", {...})`. Hide hibernate when logind
   reports `CanHibernate=na`.
-- `WindowEntry` has no geometry. `applications.entries` have no categories or desktop actions.
+- `WindowEntry` has no geometry.
 - No recent-files feed: parse `~/.local/share/recently-used.xbel` with `file.read` on open.
 - Light/dark for apps: `gsettings set org.gnome.desktop.interface color-scheme prefer-dark|prefer-light`.
 - A surface takes pointer input only where it has content or a handler; elsewhere clicks, hover and

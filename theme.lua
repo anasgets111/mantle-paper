@@ -360,12 +360,6 @@ theme.desk = {
     track_w = s(196),
 }
 
-theme.icon_preview = {
-    label_w = s(160),
-    width = s(1560), height = s(760),
-    title = s(40),
-}
-
 theme.icons = {
     outline_pad = s(1),
 }
@@ -444,7 +438,6 @@ theme.notifications = {
     drag_threshold = s(6),
     empty_h = s(90),
     fade_distance = s(260),
-    fold = s(14),
     group_name_w = s(260),
     group_rule_inset = s(40),
     history_h = s(400),
@@ -452,8 +445,6 @@ theme.notifications = {
     media_art = s(70),
     media_w = s(328), media_h = s(124),
     media_tape_w = s(36), media_tape_h = s(14),
-    note_edge_step = s(12),
-    note_tape_w = s(70), note_tape_h = s(20),
     notepad_h = s(560),
     notepad_margin = s(46),
     notepad_rule_pitch = s(34),
@@ -562,7 +553,6 @@ theme.recorder = {
     anchor_w = s(120),
     clock_base_w = s(40),
     clock_char_w = s(10),
-    clock_idle_w = s(80),
     clock_pad = s(7),
     indicator_h = s(36),
     live_badge = s(18),
@@ -773,7 +763,6 @@ theme.updates = {
     list_max = s(430),
     log_h = s(220),
     note_inset = s(48),
-    package_sticker = s(22),
     progress_h = s(22),
     progress_ink_w = s(9),
     progress_inset = s(6),

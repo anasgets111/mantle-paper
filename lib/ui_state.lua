@@ -2,8 +2,6 @@
 local theme = require("theme")
 local M = {}
 
-local disclosure = require("lib.disclosure")
-
 M.BAR_H = theme.bar.height
 M.BAR_HEADROOM = theme.bar.headroom
 
@@ -20,7 +18,6 @@ M.popup_anchor = state("popup_anchor", { x = 0, y = 0, width = theme.bar.anchor_
 
 M.panel_open = state("panel_open", false)
 M.panel_kind = state("panel_kind", "")
-M.panel_instance = state("panel_instance", 0)
 
 -- One string permits only one modal and makes `mantle toggle modal launcher` a single keybind.
 M.active_modal = state("modal", "")
@@ -34,28 +31,11 @@ function M.close_panel()
 end
 
 function M.open_panel(kind, rect)
-    local was_open = M.panel_open:get()
-    if was_open and M.panel_kind:get() == kind then
-        M.popup_anchor:set(rect)
-        return
-    end
-    disclosure.reset()
     -- A panel and a modal never share the screen.
     M.active_modal:set("")
     M.popup_anchor:set(rect)
     M.panel_kind:set(kind)
-    if not was_open then
-        M.panel_instance:set(M.panel_instance:get() + 1)
-    end
     M.panel_open:set(true)
-end
-
-function M.toggle_panel(kind, rect)
-    if M.panel_is(kind) then
-        M.close_panel()
-        return
-    end
-    M.open_panel(kind, rect)
 end
 
 function M.panel_showing(kind)

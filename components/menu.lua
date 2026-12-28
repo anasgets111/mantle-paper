@@ -1,5 +1,5 @@
--- A context menu as a taped sticky note on an xdg_popup, with one level of submenus. Used by the
--- taskbar, the tray and the start menu, so every right-click on the desk looks the same.
+-- A context menu as a taped sticky note on an xdg_popup, with one level of submenus. Shared, so
+-- every right-click and dropdown looks the same.
 --
 --   local menu = require("components.menu").new { id = "taskbar-menu", parent = "paper-taskbar" }
 --   surfaces: menu.surfaces (add both to the shell's list)

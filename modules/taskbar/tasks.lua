@@ -1,7 +1,6 @@
--- The task list's data: pinned apps first, then running ones not pinned, one entry per app, filtered
--- by the isolate options. No nodes and no window titles, so a retitling terminal rebuilds nothing.
+-- The task list's data: pinned apps first, then running ones not pinned, one entry per app, with
+-- the windows on this output. No nodes and no window titles, so a retitling terminal rebuilds nothing.
 local apps = require("lib.apps")
-local store = require("lib.store")
 local notifications = require("modules.notifications")
 
 local M = {}
@@ -24,12 +23,6 @@ local function lower(s)
     return string.lower(s or "")
 end
 
-local function active_workspace(workspaces, output)
-    for _, o in ipairs(workspaces and workspaces.outputs or {}) do
-        if o.name == output then return o.active_workspace end
-    end
-end
-
 -- Notification counts are keyed by desktop entry or app name; match both, case-folded.
 local function unread_for(unread, item)
     local n = 0
@@ -43,7 +36,7 @@ end
 -- Items: { key, id (desktop id or nil), app_id, name, icon, pinned, pin_index, wins (window ids),
 -- focused (index into wins or false), urgent, unread, progress (fraction or false), slot (position
 -- in the list), npinned }.
-local function build(output, windows, applications, pinned, unread, workspaces, iso_ws, iso_out)
+local function build(output, windows, applications, pinned, unread)
     local items, by_key, pin_of = {}, {}, {}
     for i, pin in ipairs(pinned or {}) do
         local entry = apps.by_id(applications, pin)
@@ -65,11 +58,8 @@ local function build(output, windows, applications, pinned, unread, workspaces, 
         if entry then pin_of[lower(entry.id)] = item end
     end
 
-    local ws = iso_ws and active_workspace(workspaces, output)
     for _, win in ipairs(windows and windows.windows or {}) do
-        local shown = (not iso_out or win.output == nil or win.output == output)
-            and (not iso_ws or win.workspace_id == ws)
-        if shown then
+        if win.output == nil or win.output == output then
             local entry = apps.entry(applications, win.app_id)
             local item = pin_of[lower(win.app_id)] or (entry and pin_of[lower(entry.id)])
             local key = entry and entry.id or (win.app_id ~= "" and win.app_id or win.id)
@@ -117,10 +107,9 @@ end
 -- own mapped signal.
 function M.for_output(output)
     return computed({
-        mantle.windows, mantle.applications, apps.pinned, notifications.unread_by_app, mantle.workspaces,
-        store.taskbar_isolate_workspace, store.taskbar_isolate_output,
-    }, function(windows, applications, pinned, unread, workspaces, iso_ws, iso_out)
-        return build(output, windows, applications, pinned, unread, workspaces, iso_ws, iso_out)
+        mantle.windows, mantle.applications, apps.pinned, notifications.unread_by_app,
+    }, function(windows, applications, pinned, unread)
+        return build(output, windows, applications, pinned, unread)
     end, {})
 end
 

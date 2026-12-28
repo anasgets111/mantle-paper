@@ -1,6 +1,5 @@
 -- The phone link's data and side effects, shared by the taskbar glyph, the Quick Settings page and
--- the Settings tab: KDE Connect through kdeconnect-service (`mantle.android_connect`). Ported from
--- ~/.config/mantle/modules/bar/panels/phone_panel.lua.
+-- the Settings tab: KDE Connect through kdeconnect-service (`mantle.android_connect`).
 --
 -- TEST-ONLY: `mantle set phone.fake '{"available":true,"devices":[...]}'` replaces the payload, and
 -- every action is a no-op while it is set. `mantle set phone.fake '{}'` ends it.

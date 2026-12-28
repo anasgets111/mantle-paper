@@ -46,11 +46,7 @@ function M.height(n)
     return n == 0 and 0 or HEAD_H + n * ROW_H + PAD * 2
 end
 
-local function source_of(audio)
-    for _, source in ipairs(audio and audio.sources or {}) do
-        if source.active then return source end
-    end
-end
+local function source_of(audio) return util.active(audio and audio.sources) end
 
 --- The default source is muted: the mic is held but hears nothing, so it is drawn crossed out.
 M.mic_muted = mantle.audio:map(function(a)

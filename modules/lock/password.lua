@@ -1,7 +1,6 @@
--- A password written on a ruled line, for the lock and login covers and the polkit note. Ported from
--- ~/.config/mantle/components/password_prompt.lua: the keys go to `secure_submit` and never reach
--- Lua, and each one draws a joined-up pencil scribble through `mask_slots`; a failure shakes the
--- line and writes the error in red marker.
+-- A password written on a ruled line, for the lock and login covers and the polkit note.
+-- The keys go to `secure_submit` and never reach Lua, and each one draws a joined-up pencil scribble
+-- through `mask_slots`; a failure shakes the line and writes the error in red marker.
 --
 -- opts = { id, capability = "lock"|"polkit"|"greeter", source? (signal, default mantle[capability]),
 --          preview? (no secure field: a picture of one), width?, idle?, status? fn(state) -> text?,

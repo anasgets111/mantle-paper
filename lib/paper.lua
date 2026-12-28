@@ -20,7 +20,7 @@ local function bite(r, depth)
 end
 
 -- A torn contour for a fixed w x h box: every edge jittered inward, at most 254 points.
-local function torn(w, h, seed, depth, flat_top)
+local function torn(w, h, seed, depth)
     depth = depth or theme.paper.sheet_tear
     local r = rng(seed)
     local step = math.max(theme.paper.deckle_step, 2 * (w + h) / 240)
@@ -30,7 +30,7 @@ local function torn(w, h, seed, depth, flat_top)
         local n = math.max(1, math.floor(len / step))
         for i = 0, n - 1 do
             local t = i / n
-            local d = (flat_top and ny == 1) and 0 or bite(r, depth)
+            local d = bite(r, depth)
             pts[#pts + 1] = { x0 + (x1 - x0) * t + nx * d, y0 + (y1 - y0) * t + ny * d }
         end
     end
@@ -57,24 +57,9 @@ local function deckled(seed)
     return { commands = cmds }
 end
 
--- The bar spans the output, so its torn bottom edge is laid out to 3840 px (4K logical width); a
--- narrower output clips the rest. ponytail: a shape takes 256 commands, so the deckle has a 16 px
--- step here. Upgrade: a shader edge, or a shape that repeats a pattern along an edge.
-local function torn_bottom(height, seed)
-    local r = rng(seed)
-    local span, step = theme.paper.edge_span, theme.paper.edge_step
-    local commands = {
-        { op = "M", points = { 0, 0 } },
-        { op = "L", points = { span, 0 } },
-    }
-    for x = span, 0, -step do
-        commands[#commands + 1] = { op = "L", points = { x, height - bite(r, theme.paper.bar_tear) } }
-    end
-    commands[#commands + 1] = { op = "Z", points = {} }
-    return { commands = commands }
-end
-
--- The mirror of `torn_bottom`: straight bottom, torn top, for a strip along the screen's bottom edge.
+-- Straight bottom, torn top, for the bar along the screen's bottom edge. It is laid out to 3840 px (4K
+-- logical width); a narrower output clips the rest. ponytail: a shape takes 256 commands, so the deckle
+-- has a 16 px step here. Upgrade: a shader edge, or a shape that repeats a pattern along an edge.
 local function torn_top(height, seed)
     local r = rng(seed)
     local span, step = theme.paper.edge_span, theme.paper.edge_step
@@ -309,7 +294,7 @@ local function checkbox(size, checked)
 end
 
 local function hand(content, size, props)
-    -- Caveat's last glyph inks past its advance and a text node cuts ink at its box: pad the right.
+    -- Caveat's last glyph inks past its advance, and text wider than its box is cut there: pad the right.
     local t = { content = content, font = theme.HAND, font_size = size, foreground = theme.INK, padding = { right = math.ceil(size * 0.15) } }
     for k, v in pairs(props or {}) do t[k] = v end
     return text(t)
@@ -332,7 +317,7 @@ end
 
 return {
     DIR = DIR, lift = lift,
-    rng = rng, bite = bite, torn = torn, deckled = deckled, torn_bottom = torn_bottom, torn_top = torn_top, torn_circle = torn_circle,
+    rng = rng, bite = bite, torn = torn, deckled = deckled, torn_top = torn_top, torn_circle = torn_circle,
     paper_fx = paper_fx, tape = tape, tape_shape = tape_shape, sheet = sheet, card = card,
     stroke_path = stroke_path, squiggle = squiggle, sprig = sprig, star = star, heart = heart,
     wobble_box = wobble_box, checkbox = checkbox, hand = hand, body = body, glyph = glyph,

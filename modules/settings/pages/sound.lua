@@ -16,7 +16,7 @@ local function device(kind, id)
 end
 
 local function active(a, kind)
-    return util.find(a and a[kind], function(d) return d.active end)
+    return util.active(a and a[kind])
 end
 
 -- A sink goes to 150% (boost), as in quick settings; a source to 100%.
@@ -27,7 +27,7 @@ local function nudge(volume, notches, max)
     return math.max(0, math.min(max or 100, math.floor((volume or 0) + notches * 5 + 0.5)))
 end
 
--- Volume and mute of whichever device is the default: one row that follows the radio choice.
+-- Volume and mute of whichever device is the default: one row that follows the dropdown.
 local function level_row(kind, icon, muted_icon)
     local function current() return active(audio:get(), kind) end
     return rows.line({

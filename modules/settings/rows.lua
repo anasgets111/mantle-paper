@@ -206,47 +206,6 @@ function R.bars(strength, tip)
     end)
 end
 
--- A sticky note that fits its content: deckled top, dog-eared corner, taped on. Its outline is
--- percents and edge anchors. ponytail: `controls.sticky` now also fits its content without
--- `height`; fold this into it once the two look identical.
-function R.sticky(child, seed)
-    local r = k.rng(seed)
-    local c = { { op = "M", points = { 0, 0 } } }
-    for i = 1, 20 do c[#c + 1] = { op = "L", points = { string.format("%d%%", i * 5), r() * 2.5 } } end
-    c[#c + 1] = { op = "L", points = { "100%", { from = "bottom", px = -theme.controls.sticky_fold } } }
-    c[#c + 1] = { op = "L", points = { { from = "right", px = -theme.controls.sticky_fold }, "100%" } }
-    c[#c + 1] = { op = "L", points = { 0, "100%" } }
-    c[#c + 1] = { op = "Z", points = {} }
-    return rect {
-        rotate = -1,
-        padding = { top = theme.spacing.snug, left = theme.spacing.xxs, bottom = theme.spacing.sm },
-        children = {
-            rect {
-                children = {
-                    rect {
-                        width = "fill",
-                        height = "fill",
-                        shape = { commands = c },
-                        background = theme.STICKY,
-                        shadows = theme.SHADOW.notes_rest,
-                        effect = k.paper_fx { rim = 0, grain = 0.18 },
-                    },
-                    rect { padding = { top = theme.spacing.lg, left = theme.spacing.roomy, right = theme.spacing.tab, bottom = theme.spacing.roomy }, children = { child } },
-                    path {
-                        width = theme.controls.sticky_fold, height = theme.controls.sticky_fold, align_h = "end", align_v = "end", fill = theme.STICKY_FOLD,
-                        shadows = theme.SHADOW.fold,
-                        commands = {
-                            { op = "M", points = { 0, theme.controls.sticky_fold } }, { op = "L", points = { theme.controls.sticky_fold, 0 } },
-                            { op = "L", points = { 2, 2 } }, { op = "Z", points = {} },
-                        },
-                    },
-                },
-            },
-            k.tape { width = theme.controls.sticky_tape_w, height = theme.controls.sticky_tape_h, translate = { y = -theme.spacing.sm }, rotate = 3, seed = seed },
-        },
-    }
-end
-
 -- A key for `:map` so a list rebuilds only when its shape changes, not on every push.
 function R.key(list, fields)
     local parts = {}

@@ -18,7 +18,6 @@ local DOODLES = {
     updates = "download",
     about = "user",
     -- Rows.
-    password = "lock",
     secure = "lock",
     brightness = "brightness",
     battery = "battery",

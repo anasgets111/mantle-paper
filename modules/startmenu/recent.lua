@@ -1,5 +1,5 @@
 -- Recent files from ~/.local/share/recently-used.xbel, read again each time the menu opens: the
--- engine has no recent-files feed (gap 13). Parsed with string patterns; the file is GTK's own
+-- engine has no recent-files feed. Parsed with string patterns; the file is GTK's own
 -- flat XBEL, one `<bookmark>` per file.
 local M = {}
 

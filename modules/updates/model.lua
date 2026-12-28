@@ -1,5 +1,5 @@
--- The update run as pure data: transitions, phase, look and copy. Ported from
--- ~/.config/mantle/lib/update_model.lua; `service.lua` stores the run and runs the effects.
+-- The update run as pure data: transitions, phase, look and copy. `service.lua` stores the run and
+-- runs the effects.
 local M = {}
 
 -- Seconds without an `installing` push before a started install counts as never started.
@@ -95,11 +95,8 @@ function M.failure_reason(u)
     elseif EXIT_REASONS[u.install_exit_code] then
         return EXIT_REASONS[u.install_exit_code]
     end
-    local lines, error_line = {}, nil
-    for index, line in ipairs(u.install_log or {}) do
-        lines[index] = M.strip_ansi(line)
-        error_line = lines[index]:match("^error: (.+)") or error_line
-    end
+    local lines, error_line = u.install_log or {}, nil
+    for _, line in ipairs(lines) do error_line = line:match("^error: (.+)") or error_line end
     return phrase(lines) or (error_line and capital(error_line))
         or manager(u) .. (u.install_exit_code == nil and " was stopped before it finished" or " stopped with an error")
 end
@@ -279,34 +276,34 @@ function M.groups(packages)
 end
 
 -- The header, widget and tooltip copy. `ctx` is `{ now, polkit, bytes }`. `glyph` names a widget face
--- (`package`, `installing`, `failed`, `restart`, `done`, `warning`, `idle`); `tone` is `ink`, `blue` or `red`.
+-- (`package`, `installing`, `failed`, `restart`, `done`, `warning`, `idle`).
 function M.look(phase, u, run, ctx)
-    local look = { glyph = "idle", tone = "ink", title = "Up to date", detail = "", warning = "" }
+    local look = { glyph = "idle", title = "Up to date", detail = "", warning = "" }
     local checked = u and u.last_successful_check
     if phase == "loading" then
         look.title = "Waiting for the updater"
     elseif phase == "running" then
         local count, package = M.progress(u, run).count, u.install_current_package or ""
-        look.glyph, look.tone = "installing", "blue"
+        look.glyph = "installing"
         look.title = run.stage == "tools" and ("Updating " .. tostring(run.plan[run.tool]))
             or ctx.polkit and "Waiting for your password"
             or count ~= "" and package ~= "" and ("Installing " .. package)
             or "Updating " .. ((run.expected or 0) > 0 and M.plural(run.expected, "package") or "packages")
         look.detail = count ~= "" and ("step " .. count) or ("started " .. M.ago(run.started_at or ctx.now, ctx.now))
     elseif phase == "failed" then
-        look.glyph, look.tone, look.title, look.detail = "failed", "red", "Update failed", run.reason
+        look.glyph, look.title, look.detail = "failed", "Update failed", run.reason
     elseif phase == "issues" then
-        look.glyph, look.tone = "warning", "red"
+        look.glyph = "warning"
         look.title = M.plural(#run.failures, "developer tool") .. " failed"
         look.detail = string.format("%d of %d developer tools updated", #run.plan - #run.failures, #run.plan)
     elseif phase == "done" then
         local summary = M.summary(run)
-        look.glyph, look.tone = "done", "blue"
+        look.glyph = "done"
         look.title = summary and "Update complete" or "Already up to date"
         look.detail = summary and (summary .. " in " .. M.took(run)) or ""
     elseif phase == "pending" then
         local size = M.download_size(u.packages)
-        look.glyph, look.tone = "package", "ink"
+        look.glyph = "package"
         look.title = M.plural(#u.packages, "update") .. (u.checking and " · checking again" or "")
         look.detail = size > 0 and (ctx.bytes(size) .. " to download") or "already downloaded"
         if u.check_error then
@@ -329,7 +326,7 @@ function M.look(phase, u, run, ctx)
     local reboot = u and u.reboot_required and phase ~= "running"
     look.reboot = reboot == true
     if reboot and (phase == "idle" or phase == "done" or phase == "checking") then
-        look.glyph, look.tone = "restart", "red"
+        look.glyph = "restart"
         look.title = phase == "done" and look.title or "Restart to finish updating"
     end
     return look

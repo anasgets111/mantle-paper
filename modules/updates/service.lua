@@ -1,6 +1,6 @@
 -- The update service around `mantle.updates`: saved settings, the run record and its effects
 -- (persist the last check, notify once, recheck after an install, the developer tools), and the
--- signals the widget, popup and settings page draw. Logic from ~/.config/mantle/lib/updates.lua.
+-- signals the widget, popup and settings page draw.
 local paths = require("lib.paths")
 local util = require("lib.util")
 local model = require("modules.updates.model")
@@ -92,13 +92,9 @@ S.groups = package_key:map(function()
 end)
 S.count = S.updates:map(function(u) return u and #u.packages or 0 end)
 
--- Pacman's output unless the run was tools only, then the tools'. yay colours even without a tty.
+-- Pacman's output unless the run was tools only, then the tools'.
 S.log_lines = computed({ S.updates, S.run, tool_log }, function(u, r, lines)
-    local own = {}
-    for index, line in ipairs(r.kind ~= "tools" and u and u.install_log or {}) do
-        own[index] = model.strip_ansi(line)
-    end
-    return util.concat(own, lines)
+    return util.concat(r.kind ~= "tools" and u and u.install_log or {}, lines)
 end, {})
 
 S.tools_runnable = computed({ saved.dev_tools, tools.present }, tools.runnable, {})

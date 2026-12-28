@@ -1,8 +1,7 @@
--- Light or dark for apps. Ported from the old config's `lib/app_colours.lua`, preset path only: the
--- Catppuccin pair (Latte light, Mocha dark) with the mauve accent fills `templates/` for the same
--- targets that code wrote: the alternating `Mantle-A`/`Mantle-B` GTK theme and KDE colour scheme
--- (with qt6ct pointed at it), libadwaita's `gtk-4.0/mantle-colours.css`, and gsettings
--- `color-scheme` for the portal. Loading this writes nothing; only `scheme.set` does.
+-- Light or dark for apps. The Catppuccin pair (Latte light, Mocha dark) with the mauve accent fills
+-- `templates/` for the alternating `Mantle-A`/`Mantle-B` GTK theme and KDE colour scheme (with qt6ct
+-- pointed at it), libadwaita's `gtk-4.0/mantle-colours.css`, and gsettings `color-scheme` for the
+-- portal. Loading this writes nothing; only `scheme.set` does.
 --
 -- An app reloads a GTK3 theme or KDE scheme only when its name changes, so each switch fills the
 -- copy not in use and points at it. Writes skip unchanged bytes.
@@ -62,7 +61,7 @@ local function readable(hex, dark)
     return palette.from_hct { hue = hct.hue, chroma = hct.chroma, tone = 55 }
 end
 
--- The roles the three templates use, as the old `theme.preset_roles` and `derive` gave them.
+-- The roles the three templates use.
 local function roles_for(dark)
     local p = PALETTE[dark and "dark" or "light"]
     local roles = {
@@ -101,7 +100,6 @@ local function render(template, roles)
 end
 
 --- Every file's text for `mode`, from the three templates' texts: `{ gtk3, gtk4, colours, qt }`.
---- Pure, so a test can compare it with what is on disk.
 function scheme.render(mode, templates)
     local roles = roles_for(mode == "dark")
     local colours = render(templates["gtk4-colours.css"], roles)

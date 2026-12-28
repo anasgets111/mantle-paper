@@ -84,7 +84,7 @@ Your open desktop stays up. Reboot to finish, since logging out goes back to a L
 | Screen recording | `gpu-screen-recorder`, `slurp` for a region |
 | Default terminal | `xdg-terminal-exec` |
 | App icons | Papirus icon theme |
-| Updates | `pacman`, optionally `yay` for the AUR |
+| Updates | `pacman` with `pacman-contrib`, optionally `yay` for the AUR |
 
 The wallpaper picker lists `~/Pictures/Wallpapers`, or the folder `$PAPER_WALLPAPERS` names, until you choose
 another one under Settings > Appearance > Background.
@@ -93,8 +93,9 @@ another one under Settings > Appearance > Background.
 
 `login/` is the login screen, `setup.sh` the desktop setup and `niri.kdl` its niri config. `shell.lua` wires the modules under `modules/`; shared drawing lives in `lib/paper.lua` and
 `components/`. Design rules: `DESIGN.md` and `AGENTS.md`. `python3 -I tools/make_assets.py`
-regenerates `img/`. The shell keeps its state in `~/.local/state/paper-shell/` (`$XDG_STATE_HOME`).
+regenerates the grain, the default wallpaper and the cover placeholder in `img/`. The shell keeps its
+state in `~/.local/state/paper-shell/` (`$XDG_STATE_HOME`).
 
 ## License
 
-MIT, see `LICENSE`. Fonts: Caveat, Kalam and Patrick Hand, SIL Open Font License (licences in `fonts/`).
+MIT, see `LICENSE`. Fonts: Caveat and Kalam, SIL Open Font License (licences in `fonts/`).

@@ -1,7 +1,8 @@
 -- What the OSD shows, from capability pushes: volume, output device, mic mute, brightness, keyboard
 -- backlight, caps/num lock, layout, Wi-Fi, Bluetooth and do not disturb; battery cards come from
--- `power.lua`. Ported from ~/.config/mantle/modules/osd/service.lua. A less important entry is
--- dropped while a more important one shows, so a held volume key cannot swallow caps lock.
+-- `power.lua`. A less important entry is dropped while a more important one shows, so a held volume
+-- key cannot swallow caps lock.
+local active = require("lib.util").active
 local volume_name = require("components.icons").volume_name
 
 local osd = {}
@@ -46,12 +47,6 @@ function osd.show(kind, entry)
     entry.kind = kind
     osd.entry:set(entry)
     seq:set(seq:get() + 1)
-end
-
-local function active(devices)
-    for _, device in ipairs(devices or {}) do
-        if device.active then return device end
-    end
 end
 
 local function toggle(kind, on, what, icon, icon_off)

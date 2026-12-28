@@ -2,18 +2,13 @@
 -- are not here: logind answers to both, so they need no branch.
 --
 -- Hyprland 0.56 parses its command socket as Lua, so a dispatcher is `hl.dsp.<name>(...)` and the
--- pre-0.56 `dispatch exit` dies in that parser. `dpms` reads `action`, one of `on`/`off`/`toggle`,
--- and toggles when passed no table, so the field is always explicit.
+-- pre-0.56 `dispatch exit` dies in that parser.
 local COMMANDS = {
     niri = {
         logout = { cmd = "niri", args = { "msg", "action", "quit", "--skip-confirmation" } },
-        displays_on = { cmd = "niri", args = { "msg", "action", "power-on-monitors" } },
-        displays_off = { cmd = "niri", args = { "msg", "action", "power-off-monitors" } },
     },
     hyprland = {
         logout = { cmd = "hyprctl", args = { "dispatch", "hl.dsp.exit()" } },
-        displays_on = { cmd = "hyprctl", args = { "dispatch", 'hl.dsp.dpms({ action = "on" })' } },
-        displays_off = { cmd = "hyprctl", args = { "dispatch", 'hl.dsp.dpms({ action = "off" })' } },
     },
 }
 
@@ -23,7 +18,7 @@ local compositor = {}
 ---
 --- `false` means nothing ran: no implementor, or `workspaces` has not answered yet. A caller
 --- must not record the verb as done on `false`.
---- @param verb "logout"|"displays_on"|"displays_off"
+--- @param verb "logout"
 --- @return boolean ran
 function compositor.detach(verb)
     local workspaces = mantle.workspaces:get()

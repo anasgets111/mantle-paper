@@ -57,10 +57,6 @@ def wallpaper(w, h):
     img = Image.alpha_composite(img.convert("RGBA"), over.filter(ImageFilter.GaussianBlur(18)))
     return img.convert("RGB")
 
-def photo(w, h):
-    img = hills(sky(w, h), [(0.6, 18, (90, 105, 140), 4), (0.78, 22, (60, 90, 70), 5), (0.95, 14, (40, 60, 45), 6)])
-    return img.filter(ImageFilter.GaussianBlur(0.6))
-
 def cover(s):
     """An album-cover placeholder: a pencil-ish circle and lines on paper."""
     img = paper(s, s, (225, 215, 195))
@@ -101,6 +97,5 @@ def grain(n=512):
 os.makedirs(OUT, exist_ok=True)
 grain().save(f"{OUT}/grain.png")
 wallpaper(3440, 1440).save(f"{OUT}/wallpaper.jpg", quality=90)
-photo(320, 220).save(f"{OUT}/photo.png")
 cover(240).save(f"{OUT}/cover.png")
 print("ok")

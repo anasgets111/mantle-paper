@@ -1,4 +1,4 @@
--- Idle settings, stages and the keep-awake hold, ported from ~/.config/mantle/lib/idle.lua.
+-- Idle settings, stages and the keep-awake hold.
 -- Loading this fires nothing; `modules/lock/idle_run.lua` runs the stages while "Automatic actions"
 -- is on.
 --
@@ -28,7 +28,7 @@ idle.auto_locked = state("lock.idle.auto_locked", false)
 
 local STAGES = {
     {
-        key = "dim", title = "Dim the screen",
+        key = "dim",
         done = function() return idle.dimmed:get() end,
     },
     {
@@ -73,35 +73,9 @@ local DEFAULTS = {
 -- How long before the screen goes off it dims: 5 s, or half the wait when that is shorter.
 local DIM_LEAD = 5
 
--- Files before `v = 2` held each step's seconds counted from the step before, in a dragged order:
--- add them up once, in that order, so the old timings carry over.
-local function from_chained(old)
-    local stored = {}
-    for key, value in pairs(old) do stored[key] = value end
-    local order = type(stored.order) == "table" and stored.order or { "dim", "lock", "dpms", "suspend" }
-    for name in pairs(DEFAULTS) do
-        local held = type(stored[name]) == "table" and stored[name] or nil
-        if held then
-            local at, out = 0, { dim_on = held.dim_on }
-            for _, key in ipairs(order) do
-                local sec = type(held[key .. "_sec"]) == "number" and held[key .. "_sec"] or nil
-                if sec and key ~= "dim" then
-                    out[key .. "_on"] = held[key .. "_on"]
-                    -- Whole minutes: a sum like 2m 30s reads as noise on the page.
-                    out[key .. "_sec"] = math.max(60, math.floor((at + sec) / 60 + 0.5) * 60)
-                end
-                if sec and held[key .. "_on"] then at = at + sec end
-            end
-            stored[name] = out
-        end
-    end
-    return stored
-end
-
 --- Every key filled: a hand-edited or older file may lack some.
 function idle.read(stored)
     stored = type(stored) == "table" and stored or {}
-    if stored.v ~= 2 then stored = from_chained(stored) end
     ---@type table<string, any>
     local out = {
         v = 2,
@@ -178,12 +152,12 @@ function idle.plan(settings, profile)
         entry.delay = entry.at - from
         from = entry.at
     end
-    return { list = list }
+    return list
 end
 
 --- The first stage of `plan` not yet `done`; a stage without `done` ends the chain.
 function idle.armed(plan)
-    for _, entry in ipairs(plan.list) do
+    for _, entry in ipairs(plan) do
         local stage = idle.stage(entry.key)
         if not (stage and stage.done and stage.done() == true) then return entry end
     end

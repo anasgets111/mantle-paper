@@ -1,5 +1,5 @@
 -- Popup interaction state: the seen set, quiet hours (lock, screen share), the reply draft and the
--- swipe in progress. Adapted from ~/.config/mantle/lib/notification_state.lua.
+-- swipe in progress.
 local feed = require("modules.notifications.feed")
 local util = require("lib.util")
 local ui_state = require("lib.ui_state")

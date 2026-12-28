@@ -1,6 +1,5 @@
 -- The idle settings page body (timers, profiles, inhibit), shown by the settings builder on its
--- Power page. Call it to build the page's node; `.surface` is its tooltip popup. Ported from
--- ~/.config/mantle/modules/global/idle_settings.lua with paper controls.
+-- Power page. Call it to build the page's node; `.surface` is its tooltip popup.
 local theme = require("theme")
 local k = require("lib.paper")
 local icons = require("components.icons")
@@ -69,7 +68,7 @@ end
 -- by action, so a time change that passes another action slides its row there.
 local order = computed({ settings, shown_profile }, function(s, profile)
     local keys, seen = {}, {}
-    for _, entry in ipairs(idle.plan(s, profile).list) do
+    for _, entry in ipairs(idle.plan(s, profile)) do
         if entry.key ~= "dim" then
             keys[#keys + 1] = entry.key
             seen[entry.key] = true

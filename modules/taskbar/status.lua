@@ -31,11 +31,7 @@ function M.bluetooth_name(b)
     return (b and b.enabled) and "bluetooth" or "bluetooth-off"
 end
 
-local function default_sink(a)
-    for _, s in ipairs(a and a.sinks or {}) do
-        if s.active then return s end
-    end
-end
+local function default_sink(a) return util.active(a and a.sinks) end
 
 function M.volume_name(a)
     return kit.volume_name(default_sink(a))

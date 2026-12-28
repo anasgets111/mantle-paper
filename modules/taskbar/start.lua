@@ -1,5 +1,6 @@
 -- The start button and the desk chips at the left end of the taskbar.
 local theme = require("theme")
+local util = require("lib.util")
 local k = require("lib.paper")
 local apps = require("lib.apps")
 local icons = require("modules.taskbar.icons")
@@ -92,11 +93,12 @@ end
 -- App stickers per desk chip; the tooltip names the rest.
 local ICON, MAX_ICONS, PAD, GAP = theme.bar.desk_icon, 3, theme.bar.desk_pad, theme.bar.desk_gap
 
+-- Per output: the shown desks, and the "+" node, for drop hit tests.
+local lists, plus_nodes = {}, {}
+
 -- Desks on `output` worth showing: those holding windows, plus the one on screen. Empty desks stay
 -- hidden, so a click or a wheel notch never lands somewhere that looks like every app vanished.
 -- Plain data without window titles, so a retitling window rebuilds nothing.
--- Per output: the shown desks, and the "+" node, for drop hit tests.
-local lists, plus_nodes = {}, {}
 local function desks(output)
     lists[output] = computed({ mantle.workspaces, mantle.windows, mantle.applications }, function(workspaces, windows, applications)
         local out = {}
@@ -252,26 +254,10 @@ local function plus(output)
 end
 
 -- Wheel over the desks: the previous or next shown desk on this output, one per notch.
-local wheel = 0
-local function step_desk(output, steps)
-    wheel = wheel + steps
-    if math.abs(wheel) < 1 then return end
-    local dir = wheel > 0 and -1 or 1
-    wheel = 0
-    for _, o in ipairs((mantle.workspaces:get() or {}).outputs or {}) do
-        if o.name == output then
-            local shown = {}
-            for _, ws in ipairs(o.workspaces) do
-                if ws.populated or ws.id == o.active_workspace then shown[#shown + 1] = ws end
-            end
-            for i, ws in ipairs(shown) do
-                local next_ws = ws.id == o.active_workspace and shown[i + dir]
-                if next_ws then
-                    mantle.workspaces:focus(next_ws.id)
-                    return
-                end
-            end
-        end
+local function step_desk(output, dir)
+    local shown = lists[output]:get()
+    for i, desk in ipairs(shown) do
+        if desk.active and shown[i + dir] then return mantle.workspaces:focus(shown[i + dir].key) end
     end
 end
 
@@ -279,7 +265,7 @@ function M.workspaces(output)
     return row {
         spacing = theme.spacing.xxs,
         align_v = "center",
-        on_wheel = function(_, steps) step_desk(output, steps) end,
+        on_wheel = util.notches(function(n) step_desk(output, n > 0 and -1 or 1) end),
         children = {
             list {
                 direction = "horizontal",

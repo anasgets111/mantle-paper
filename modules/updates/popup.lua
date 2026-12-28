@@ -7,7 +7,6 @@ local c = require("components.controls")
 local icons = require("components.icons")
 local tooltip = require("components.tooltip")
 local util = require("lib.util")
-local rows = require("modules.settings.rows")
 local ui_state = require("lib.ui_state")
 local S = require("modules.updates.service")
 local model = require("modules.updates.model")
@@ -35,8 +34,7 @@ local anchor = state("updates.anchor", { x = 0, y = 0, width = 1, height = 1 })
 -- A click opens it with a grab, so an outside click closes it; `mantle call updates.toggle` has none.
 local grab = state("updates.grab", true)
 local log_open = state("updates.log_open", false)
--- When the armed restart runs, 0 when not armed. Renamed from `restart_deadline`, which stayed
--- set after expiring: a reload must not inherit an expired one and fire it.
+-- When the armed restart runs, 0 when not armed.
 local restart_at = state("updates.restart_at", 0)
 local LOG_SCROLL = scroll("updates.log")
 local LIST_SCROLL = scroll("updates.list")
@@ -107,7 +105,10 @@ local NOTE_W = INNER - INDENT - theme.updates.note_inset
 
 -- Warnings and prompts on a sticky note (dog-eared, taped), stuck inside the margin.
 local function note(child, seed)
-    return rect { padding = { left = INDENT - theme.spacing.xxs }, children = { rows.sticky(child, seed) } }
+    return rect { padding = { left = INDENT, bottom = theme.spacing.sm }, children = { c.sticky {
+        width = NOTE_W + theme.spacing.roomy + theme.spacing.tab, seed = seed, rotate = -1,
+        child = rect { padding = { top = theme.spacing.lg, left = theme.spacing.roomy, right = theme.spacing.tab, bottom = theme.spacing.roomy }, children = { child } },
+    } } }
 end
 
 local function warning_note()
@@ -544,7 +545,6 @@ local error_lines = computed({ S.updates, outcome }, function(u, name)
     local found = {}
     if name ~= "failed" then return found end
     for _, line in ipairs(u and u.install_log or {}) do
-        line = model.strip_ansi(line)
         if line:find("^error:") and #found < 4 then found[#found + 1] = line end
     end
     return found

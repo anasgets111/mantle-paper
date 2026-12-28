@@ -1,6 +1,7 @@
 -- Keyboard layout: the active layout's short code ("EN", "AR") left of the status group, shown
 -- only with two or more layouts. Click or wheel cycles; right-click lists them by name.
 local theme = require("theme")
+local util = require("lib.util")
 local k = require("lib.paper")
 local icons = require("modules.taskbar.icons")
 local status = require("modules.taskbar.status")
@@ -24,7 +25,6 @@ local function cycle(step)
 end
 
 function M.widget(output)
-    local wheel = 0
     local node = status.button {
         name = "taskbar.layout." .. output,
         label = "Keyboard layout",
@@ -48,12 +48,7 @@ function M.widget(output)
     node.visible = multi
     node.geometry = geometry("taskbar.layout.slot." .. output)
     -- One layout per notch; up goes back, as on the workspace numerals.
-    node.on_wheel = function(_, steps)
-        wheel = wheel + steps
-        if math.abs(wheel) < 1 then return end
-        cycle(wheel > 0 and -1 or 1)
-        wheel = 0
-    end
+    node.on_wheel = util.notches(function(n) cycle(n > 0 and -1 or 1) end)
     return node
 end
 

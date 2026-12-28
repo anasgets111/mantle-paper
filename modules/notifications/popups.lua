@@ -18,7 +18,7 @@ local EXIT_MS = 260
 local HOVER = hover("notifications.stack")
 
 -- The quick-settings sheet opens in this corner; the stack steps aside and waits while it is up.
-local quick_open = quick.is_open or false
+local quick_open = quick.is_open
 
 -- Expiry waits while the stack is read, answered or hidden behind quick settings.
 computed({ HOVER, quick_open, st.reply_pending }, function(hovered, covered, pending) return hovered or covered or pending end)

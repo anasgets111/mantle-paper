@@ -7,7 +7,6 @@ local k = require("lib.paper")
 local controls = require("components.controls")
 local apps = require("lib.apps")
 local feed = require("modules.notifications.feed")
-local note = require("modules.notifications.note")
 local glyphs = require("modules.notifications.glyphs")
 local st = require("modules.notifications.state")
 local tips_mod = require("modules.notifications.tips")
@@ -266,8 +265,9 @@ function M.build(n, slot)
                     opacity = { duration = 160, easing = "out_cubic", from = 0 },
                 },
                 children = {
-                    note {
+                    controls.sticky {
                         width = WIDTH,
+                        rotate = 0,
                         seed = (n.id or 1) * 13 + slot,
                         color = critical and PINK or nil,
                         fold_color = critical and PINK_FOLD or nil,

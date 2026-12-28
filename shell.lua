@@ -3,7 +3,8 @@
 --
 -- lib/        node-free logic and the paper kit (lib/paper.lua)
 -- components/ stateless paper widgets (controls, menu, modal)
--- modules/    surfaces: desktop, taskbar, startmenu, settings, notifications, osd, quick, lock, updates
+-- modules/    surfaces: desktop, taskbar, startmenu, settings, notifications, osd, quick, lock, updates,
+--             recorder, nightlight, phone, displays, welcome
 --
 -- Bind every `require` to a local: in a table constructor it expands its second return value.
 -- Read once at startup: a change here needs a shell restart. `k.body` names Kalam itself.

@@ -1,7 +1,6 @@
 -- The power row: torn card-stock stubs for lock, log out, suspend, restart and shut down. Log out,
 -- restart and shut down start a 10 s countdown in red marker and run when it ends; a second click
--- runs them at once. Escape, closing the menu or any other click cancels, as in
--- ~/.config/mantle/modules/bar/indicators/power_menu.lua.
+-- runs them at once. Escape, closing the menu or any other click cancels.
 local theme = require("theme")
 local k = require("lib.paper")
 local icons = require("modules.startmenu.icons")
@@ -16,8 +15,6 @@ local M = {}
 local COUNTDOWN = 10
 local W, H = theme.startmenu.power_w, theme.startmenu.power_h
 
--- Renamed from `power_pending`/`power_deadline`, which stayed armed after expiring: now that the
--- deadline runs the action, a reload must not inherit one of those.
 local pending = state("startmenu.power_armed", "")
 local deadline = state("startmenu.power_at", 0)
 M.reset = { pending, deadline }

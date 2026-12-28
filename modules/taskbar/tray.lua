@@ -42,7 +42,6 @@ end
 local function tray_item(output, item)
     local slot = "taskbar.tray." .. output .. "." .. item.id
     local hovered = hover(slot)
-    local rest = 0
     return tips.wrap(rect {
         width = SIZE + theme.bar.tray_pad,
         height = "fill",
@@ -62,13 +61,7 @@ local function tray_item(output, item)
             end
         end,
         on_drag = press.track(slot),
-        on_wheel = function(_, steps)
-            -- A touchpad sends fractions, which add up to whole steps; turning back starts over.
-            local total = (rest * steps < 0 and 0 or rest) + steps
-            local whole = math.modf(total + (total < 0 and -1e-4 or 1e-4))
-            rest = total - whole
-            if whole ~= 0 then mantle.tray:scroll(item.id, math.floor(whole), "vertical") end
-        end,
+        on_wheel = util.notches(function(n) mantle.tray:scroll(item.id, n, "vertical") end),
         children = {
             rect {
                 align_h = "center",

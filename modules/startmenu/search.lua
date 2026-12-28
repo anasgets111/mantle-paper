@@ -1,6 +1,5 @@
--- App ranking for the search line, the "Frequent" tab and a calculator answer. Ranking is adapted
--- from ~/.config/mantle/modules/global/launcher/apps.lua: field by field, so a query never borrows
--- letters from a long keyword list, with usage breaking ties.
+-- App ranking for the search line, the "Frequent" tab and a calculator answer. Ranking goes field by
+-- field, so a query never borrows letters from a long keyword list, with usage breaking ties.
 local categories = require("modules.startmenu.categories")
 
 local M = {}

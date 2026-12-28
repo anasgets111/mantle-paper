@@ -2,6 +2,7 @@
 -- focused), ink ticks for its windows, an urgent dot, an unread badge and the app's progress. The slot never moves, so
 -- hover and drag stay steady; an inner node slides during a drag and a further one peels up on hover.
 local theme = require("theme")
+local util = require("lib.util")
 local k = require("lib.paper")
 local apps = require("lib.apps")
 local tasks = require("modules.taskbar.tasks")
@@ -133,7 +134,7 @@ end
 function M.new(item, ctx)
     local name = "taskbar.slot." .. ctx.output .. "." .. item.key
     local hovered = hover(name)
-    local grab, suppress_click, wheel = nil, false, 0
+    local grab, suppress_click = nil, false
     local held = press.track(name)
     local face = {}
     if item.focused then
@@ -178,14 +179,10 @@ function M.new(item, ctx)
                 tasks.activate(item)
             end
         end,
-        on_wheel = function(_, steps)
-            -- Touchpads and high-resolution wheels send fractions: one window per whole notch.
-            wheel = wheel + steps
-            if math.abs(wheel) < 1 then return end
-            local id = tasks.next_window(item, wheel > 0 and -1 or 1)
-            wheel = 0
+        on_wheel = util.notches(function(n)
+            local id = tasks.next_window(item, n > 0 and -1 or 1)
             if id then mantle.windows:focus(id) end
-        end,
+        end),
         on_drag = function(box, p, phase)
             held(nil, nil, phase)
             if phase == "start" then

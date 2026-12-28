@@ -42,8 +42,7 @@ return {
         local taken = 0
         for word in name:gmatch("%S+") do
             -- One codepoint, not one byte. `upper` is byte-oriented, so a non-ASCII initial keeps its case.
-            local stop = utf8.offset(word, 2)
-            letters = letters .. word:sub(1, stop and stop - 1 or #word):upper()
+            letters = letters .. util.first_letters(word, 1):upper()
             taken = taken + 1
             if taken == 2 then
                 break

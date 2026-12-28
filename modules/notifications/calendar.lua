@@ -2,6 +2,7 @@
 -- Weeks start on Sunday (en_US `first_weekday`). ponytail: fixed; read the locale's
 -- `first_weekday` if another locale needs it.
 local theme = require("theme")
+local util = require("lib.util")
 local k = require("lib.paper")
 local controls = require("components.controls")
 local glyphs = require("modules.notifications.glyphs")
@@ -144,15 +145,9 @@ function M.card(now)
         }
     end)
     -- The wheel turns the pages: away for the month before, toward for the month after.
-    local notches = 0
     return rect {
         children = month,
-        on_wheel = function(_, steps)
-            notches = notches + steps
-            if math.abs(notches) < 1 then return end
-            M.offset:set(M.offset:get() + (notches > 0 and -1 or 1))
-            notches = 0
-        end,
+        on_wheel = util.notches(function(n) M.offset:set(M.offset:get() + (n > 0 and -1 or 1)) end),
     }
 end
 

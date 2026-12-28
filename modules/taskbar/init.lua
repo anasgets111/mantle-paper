@@ -17,12 +17,9 @@ local privacy = require("modules.taskbar.privacy")
 local awake = require("modules.taskbar.awake")
 local recorder = require("modules.recorder")
 local layouts = require("modules.taskbar.layouts")
+local updates = require("modules.updates")
 local tips = require("modules.taskbar.tips")
 local ui_state = require("lib.ui_state")
-
--- The updater widget lives in another module that may not exist yet; without it, nothing shows.
-local has_updates, updates = pcall(require, "modules.updates")
-if not has_updates or type(updates) ~= "table" or not updates.widget then updates = nil end
 
 local BAR_H = ui_state.BAR_H
 -- Room above the strip for the torn edge's shadow and for an icon peeling up.
@@ -149,8 +146,7 @@ end
 
 local function bar(output)
     local hidden = fullscreen_on(output)
-    local right = {}
-    if updates then right[#right + 1] = updates.widget(output) end
+    local right = { updates.widget(output) }
     right[#right + 1] = recorder.indicator(output)
     right[#right + 1] = awake.indicator(output)
     right[#right + 1] = privacy.indicators(output)

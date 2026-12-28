@@ -1,5 +1,5 @@
 -- Notification helpers with no nodes or signals: body runs, identity, history records, grouping and
--- sections. Adapted from ~/.config/mantle/lib/notifications.lua.
+-- sections.
 local apps = require("lib.apps")
 
 local M = {}
@@ -100,14 +100,12 @@ function M.record(notification)
     end
     return {
         key = M.key(notification),
-        id = notification.id,
         timestamp = notification.timestamp,
         app_name = notification.app_name,
         desktop_entry = notification.desktop_entry,
         app_icon = notification.app_icon,
         summary = notification.summary,
         body = table.concat(plain),
-        image_path = notification.image_path,
         urgency = notification.urgency or "normal",
     }
 end

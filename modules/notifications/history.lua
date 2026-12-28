@@ -1,5 +1,5 @@
 -- Notification history that survives a restart, and the unread counts the taskbar badges read.
--- The server forgets its feed when the shell restarts (gap 23), so every notification history keeps
+-- The server forgets its feed when the shell restarts, so every notification history keeps
 -- is snapshotted here, display fields only. A record leaves when its live notification leaves the
 -- feed (dismissed, invoked, replied, closed by the app) or when the user dismisses it here.
 local paths = require("lib.paths")
@@ -93,7 +93,7 @@ local function remove(keys)
     write(util.filter(rows(), function(r) return not drop[r.key] end))
 end
 
--- The server has no dismiss-group (gap 23): one `dismiss` per live member.
+-- The server has no dismiss-group: one `dismiss` per live member.
 function M.dismiss(records)
     remove(util.map(records, function(r) return r.key end))
 end

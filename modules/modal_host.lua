@@ -1,6 +1,6 @@
--- One surface for the outside-click catcher and every modal (start menu, settings,
--- power confirm). One string `modal` state means one modal at a time, and
--- `mantle toggle modal startmenu` / `mantle toggle modal settings` are single keybinds.
+-- One surface for the outside-click catcher and every modal (start menu, settings). One string
+-- `modal` state means one modal at a time, and `mantle toggle modal startmenu` /
+-- `mantle toggle modal settings` are single keybinds.
 local util = require("lib.util")
 local ui_state = require("lib.ui_state")
 

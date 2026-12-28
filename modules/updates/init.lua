@@ -3,10 +3,9 @@
 --   surfaces        popups to add to the shell's surface list
 --   widget(output)  a taskbar node; shown only when updates are pending, installing, failed or a
 --                   restart is due, and taking no space otherwise
---   open(rect)      toggle the popup anchored to `rect` (in the taskbar surface, from `on_click`)
 --   page()          the settings page body: a list of ruled rows for the notebook's `build`
 -- `mantle call updates.toggle` opens the popup without a click. Testing: `mantle set updates.fake`
--- (see S.lua) fakes any state for the views; install and restart refuse while it is set.
+-- (see service.lua) fakes any state for the views; install and restart refuse while it is set.
 local theme = require("theme")
 local k = require("lib.paper")
 local icons = require("components.icons")
@@ -100,7 +99,6 @@ function M.widget(output)
     }, slot, tip_text)
 end
 
-M.open = popup.open
 M.page = page
 M.surfaces = { popup.surface, popup.tips.surface, tips.surface }
 

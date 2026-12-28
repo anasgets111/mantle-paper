@@ -22,8 +22,6 @@ local HEAD_H, NOTE_H, FOOT_H = theme.quick.page_head_h, theme.quick.page_note_h,
 local COUNTDOWN = 10
 
 M.page = state("quick.page", "")
--- Renamed from `power_armed`/`power_deadline`, which could outlive their deadline: a reload must
--- not inherit an expired arming now that the deadline runs it.
 local armed = state("quick.power_pending", "")
 local deadline = state("quick.power_at", 0)
 local list_scroll = scroll("quick.page.list")

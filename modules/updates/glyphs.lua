@@ -45,8 +45,8 @@ local function pencil(strokes, size, color, seed)
     return rect { width = size, height = size, align_v = "center", children = passes }
 end
 
-function M.package(size, color)
-    return pencil(PACKAGE, size or theme.updates.package_sticker, color or theme.INK, 4417)
+function M.package(size)
+    return pencil(PACKAGE, size, theme.INK, 4417)
 end
 
 -- A red marker exclamation: a stroke that thins as the marker lifts, and a dot.

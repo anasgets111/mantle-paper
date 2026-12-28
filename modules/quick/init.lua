@@ -51,11 +51,7 @@ local tips = tooltip.new { id = "paper-quick-tip", parent = "paper-quick", side 
 -- A page swaps out the node a tooltip was showing for, so its leave never comes.
 page:on_change(function() tips.hide() end)
 
-local function default_of(audio, kind)
-    for _, device in ipairs(audio and audio[kind] or {}) do
-        if device.active then return device end
-    end
-end
+local function default_of(audio, kind) return util.active(audio and audio[kind]) end
 
 local function sink_of(audio) return default_of(audio, "sinks") end
 local function source_of(audio) return default_of(audio, "sources") end
@@ -255,10 +251,11 @@ local mic = row {
     },
 }
 
+local has_brightness = mantle.brightness:map(function(b) return b ~= nil end, false)
 local brightness = row {
     width = "fill",
     spacing = theme.spacing.md,
-    visible = mantle.brightness:map(function(b) return b ~= nil end, false),
+    visible = has_brightness,
     children = {
         rect { width = theme.control.option, height = theme.control.option, children = { icons.doodle(G.brightness, theme.icon.md) } },
         controls.slider {
@@ -275,8 +272,6 @@ local brightness = row {
 }
 
 -- The sheet -------------------------------------------------------------------------------------
-
-local has_brightness = mantle.brightness:map(function(b) return b ~= nil end, false)
 
 -- The torn edge is cut for a fixed size, so the sheet is rebuilt when a tile or slider comes or goes.
 local flagged = section:map(function(s) return s == "privacy" end)

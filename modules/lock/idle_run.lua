@@ -1,9 +1,7 @@
 -- Runs the idle stages: one idle threshold, then the clock tick walks the plan, arms the first
--- stage not yet done, and fires it after its delay. Ported from
--- ~/.config/mantle/modules/global/idle.lua. With "Automatic actions" off the tick does nothing.
+-- stage not yet done, and fires it after its delay. With "Automatic actions" off the tick does nothing.
 -- Returns { panel = the dim overlay, shade = the same shade for the lock screen }.
 local util = require("lib.util")
-local compositor = require("lib.compositor")
 local idle = require("modules.lock.idle")
 
 local since = state("lock.idle.since", 0)
@@ -15,9 +13,7 @@ local armed_profile = state("lock.idle.armed_profile", "")
 
 local function set_displays_powered(powered)
     if idle.blanked:get() == (not powered) then return end
-    -- `blanked` is the dpms stage's `done`: setting it on a no-op would arm the next stage over a
-    -- lit screen.
-    if not compositor.detach(powered and "displays_on" or "displays_off") then return end
+    mantle.outputs:power_all(powered)
     idle.blanked:set(not powered)
 end
 

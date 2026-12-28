@@ -34,8 +34,6 @@ function M.doodle(name, size, color)
     return stickers.doodle(name, size, color)
 end
 
-M.has = stickers.has
-
 -- Horizontal ink extents of the status doodles on their 24-unit grid: the strokes in
 -- components/icons.lua plus half a stroke. Glyph widths run from 11 (bluetooth) to 22 (wifi), so
 -- spacing equal boxes leaves unequal gaps between the marks. Unlisted names keep the full box.

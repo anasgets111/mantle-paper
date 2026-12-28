@@ -1,6 +1,6 @@
 -- Polkit's authorization prompt as a sticky note in the middle of the screen. Reading
 -- `mantle.polkit` registers this shell as the session's polkit agent; the note maps only while
--- polkitd waits for a password. Ported from ~/.config/mantle/modules/global/polkit.lua.
+-- polkitd waits for a password.
 --
 -- `mantle toggle lock.polkit_preview` shows the note without pkexec (its password line is a
 -- picture); `mantle set lock.polkit_preview_state '{...}'` feeds it a fake `mantle.polkit` payload.

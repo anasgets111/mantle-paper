@@ -1,6 +1,6 @@
 -- Icons on paper: app icons cut out as die-cut stickers, and a hand-drawn pencil glyph set for
--- symbolic icons. `sticker(name, size, opts)`, `doodle(name, size, color)`,
--- `doodle_for(symbolic_name, size, color)`, `has(name)`, `names`.
+-- symbolic icons. `sticker(name, size)`, `doodle(name, size, color)`,
+-- `doodle_for(symbolic_name, size, color)`.
 local theme = require("theme")
 local k = require("lib.paper")
 local util = require("lib.util")
@@ -28,8 +28,6 @@ local function cut_layers(r)
     return layers
 end
 
--- Light from the top left: a tight contact shadow under a soft resting one.
-
 -- Stable per app: stickers turn up to 4 degrees either way.
 local function turn(name)
     if name == nil or name == "" then return 0 end
@@ -53,16 +51,12 @@ local function comic(name, size)
 end
 
 --- An app icon cut out as a sticker. `name`: a theme name or an image path, plain or a signal.
---- opts: `size`, `rotate` (degrees, default derived from
---- the name), `comic` (default true: the ink finish of components/comic.frag).
 --- The box is `size + 2 * pad` square, pad = `M.sticker_pad(size)`; the drop shadow reaches
 --- about 8 px further right and down, so give a clipping parent that much room.
-function M.sticker(name, size, opts)
-    opts = opts or {}
-    size = opts.size or size or theme.icon.xl
+function M.sticker(name, size)
     local r = M.sticker_cut(size)
     -- Under 20 px the ink and flat tones blot out the art, so small stickers stay plain.
-    local ink = opts.comic ~= false and size >= 20 and util.lift(name, function(n) return comic(n, size) end) or nil
+    local ink = size >= 20 and util.lift(name, function(n) return comic(n, size) end) or nil
     return rect {
         width = size + 2 * M.sticker_pad(size),
         height = size + 2 * M.sticker_pad(size),
@@ -72,7 +66,7 @@ function M.sticker(name, size, opts)
         children = {
             rect {
                 padding = M.sticker_pad(size),
-                rotate = opts.rotate or util.lift(name, turn),
+                rotate = util.lift(name, turn),
                 children = {
                     icon {
                         name = name,
@@ -458,16 +452,6 @@ GLYPHS.wifi = GLYPHS["wifi-4"]
 GLYPHS.volume = GLYPHS["volume-high"]
 GLYPHS.battery = GLYPHS["battery-4"]
 
-M.names = {}
-for name in pairs(GLYPHS) do
-    if name ~= "wifi" and name ~= "volume" and name ~= "battery" then M.names[#M.names + 1] = name end
-end
-table.sort(M.names)
-
-function M.has(name)
-    return GLYPHS[name] ~= nil
-end
-
 -- Pencil rendering --------------------------------------------------------------------------------
 
 -- `sketch` draws each straight segment on its own, run a little past both ends, as a quick
@@ -574,7 +558,7 @@ local function draw(name, size, color)
     return children
 end
 
---- A hand-drawn pencil glyph: `name` from `M.names` (plain or a signal), `size` px square,
+--- A hand-drawn pencil glyph: `name` a key of `GLYPHS` (plain or a signal), `size` px square,
 --- `color` (default ink; a signal works). An unknown name falls back to the theme icon.
 function M.doodle(name, size, color)
     size = size or theme.icon.md

@@ -14,11 +14,7 @@ M.is_open = menu.is_open
 
 local opened_for = nil
 
-local function toggle(key, rect_, list, opts)
-    if menu.is_open:get() and opened_for == key then
-        menu.close()
-        return
-    end
+local function open(key, rect_, list, opts)
     opened_for = key
     menu.open(rect_, list, opts)
 end
@@ -62,7 +58,7 @@ function M.app_items(item)
 end
 
 function M.open_app(item, rect_)
-    toggle("app:" .. item.key, rect_, M.app_items(item), { title = item.name })
+    open("app:" .. item.key, rect_, M.app_items(item), { title = item.name })
 end
 
 -- DBusMenu marks a mnemonic with `_` and escapes a real one as `__`; the note takes no keyboard.
@@ -110,7 +106,7 @@ end
 -- reads `mantle.tray` live and nests popups per level.
 function M.open_tray(item, rect_)
     mantle.tray:menu_will_show(item.id, 0)
-    toggle("tray:" .. item.id, rect_, tray_items(item.id, item.menu), { title = M.tray_label(item) })
+    open("tray:" .. item.id, rect_, tray_items(item.id, item.menu), { title = M.tray_label(item) })
 end
 
 -- An app that quits takes its menu along.
@@ -131,7 +127,7 @@ function M.open_settings(rect_)
     }
     local bat = mantle.battery:get()
     if bat and bat.present then list[#list + 1] = page("Power settings", "battery-good-symbolic", "power") end
-    toggle("status", rect_, list, { title = "Settings" })
+    open("status", rect_, list, { title = "Settings" })
 end
 
 -- The keyboard layouts by name, the active one ticked, then the Keyboard settings page.
@@ -150,7 +146,7 @@ function M.open_layouts(rect_, layouts)
         icon = "input-keyboard-symbolic",
         on_click = function() settings.open("keyboard") end,
     }
-    toggle("layouts", rect_, list, { title = "Keyboard layout" })
+    open("layouts", rect_, list, { title = "Keyboard layout" })
 end
 
 return M

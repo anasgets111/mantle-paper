@@ -1,7 +1,6 @@
 -- One `gpu-screen-recorder` on a region or the focused output, pausable, announced with a
--- notification offering to play the file or show it in its folder. Ported from
--- ~/.config/mantle/lib/screen_recording.lua: `session_process` holds the child across reloads and
--- `mantle.processes` reports it, so there is no launch script, lock file or poll.
+-- notification offering to play the file or show it in its folder. `session_process` holds the child
+-- across reloads and `mantle.processes` reports it, so there is no launch script, lock file or poll.
 local paths = require("lib.paths")
 local util = require("lib.util")
 
@@ -264,14 +263,11 @@ local function announce_saved(exit_code)
         if key == "default" or key == "play" then
             process.detach("xdg-open", { path })
         elseif key == "folder" then
-            -- The file manager selects the file; without one on the bus, open the folder.
-            process.run("dbus-send", {
+            process.detach("dbus-send", {
                 "--session", "--dest=org.freedesktop.FileManager1", "--type=method_call",
                 "/org/freedesktop/FileManager1", "org.freedesktop.FileManager1.ShowItems",
                 "array:string:file://" .. path, "string:",
-            }, function() end, function(code)
-                if code ~= 0 then process.detach("xdg-open", { (path:match("^(.*)/[^/]+$")) }) end
-            end)
+            })
         end
     end)
 end

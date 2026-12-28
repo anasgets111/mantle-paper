@@ -1,9 +1,7 @@
 # Paper shell: design guidelines
 
 A desktop drawn as a notebook, in its look and its words: torn paper, pencil, marker, highlighter, washi tape and sticky
-notes. `shell.lua` draws the bar, cards and dock; `controls.lua` draws the control sheet
-(`mantle toggle paper.controls`). Screenshots: `screenshot.png`, `controls.png`. Rules marked
-*spec* are not built yet.
+notes.
 
 Edit the paper palette, type and layout sizes in `theme.lua`. Sizes scale to 80% when the shortest
 logical screen height is below 1000 px.
@@ -14,7 +12,7 @@ Every surface is one of these. Do not invent another.
 
 | Material | Use | Build |
 | :--- | :--- | :--- |
-| Notebook paper `#EEE3CB` | Bar, cards, dock, pages | `sheet{}`: torn `shape`, paper finish, drop shadow |
+| Notebook paper `#EEE3CB` | Bar, cards, pages | `sheet{}`: torn `shape`, paper finish, drop shadow |
 | Card stock: blue `#C5D7EE`, cream `#F4ECDA`, pink `#F2CFC8`; tab tints `#E9DDBB` `#C9D8EA` `#EBCBC5` | Buttons, tabs, the active workspace | `sheet{}` with `color` |
 | Paper disc `#F4ECDA` | Icon buttons, toggle knobs | `sheet{}` with `torn_circle` |
 | Sticky note `#F3E3A0` | Tooltips, notifications | Folded corner (`#DCC67A`), torn top, tape on top |
@@ -25,7 +23,7 @@ The **paper finish** is one shader, `shaders/paper.frag`, run as `effect.shader`
 It samples `img/grain.png` tiled at 1:1 (R fine tooth, G mottle, B fibres), adds a pale fibre rim
 inside a torn edge with `mantle_sdf`, and can shade the shape with pencil hatching. Grain never
 scales with the box. The finish runs on a backing layer under the content, so ink stays clean. The
-fibre rim is for large sheets only (bar, cards, dock, pages); small controls keep a clean cut.
+fibre rim is for large sheets only (bar, cards, pages); small controls keep a clean cut.
 
 Paper has no straight edge except where it meets the screen edge. Tear depth: 5 px for the bar and
 pages, 4 px for cards, 2 to 3 px for buttons, photos and stickers. About 8% of edge points bite deep
@@ -60,7 +58,7 @@ checked box gets a tick, a chosen radio gets a scribble, and the selected tab st
 | Captions | Kalam, `INK_SOFT` | 16 |
 
 Use Caveat only at 24 px or more, and never for body text. Caveat text takes right padding of 15%
-of its size (section 7). Both fonts are OFL, bundled in `fonts/` and loaded through `fonts.conf`.
+of its size. Both fonts are OFL, bundled in `fonts/` and loaded through `fonts.conf`.
 
 ## 4. Placement, light and motion
 
@@ -95,13 +93,9 @@ of its size (section 7). Both fonts are OFL, bundled in `fonts/` and loaded thro
 | Notification | Sticky note with a folded corner, icon, Caveat title, link actions | n/a | n/a |
 | Focus | A blue pencil loop round the control in place of a solid ring | | |
 
-*Spec:* the focus loop is drawn as a static sample. Wiring it to `focus_visible` with
-`focus_ring = false` is not built. Disabled controls: the stock fades to 50% and the label to
-`INK_SOFT`; a toggle's groove would be dashed, which needs an engine change (section 7).
-
 ## 6. Shell parts
 
-- **Bar:** full width, 46 px, straight top, torn bottom. Page chips instead of workspace numbers:
+- **Bar:** full width, 56 px, torn top, straight bottom. Page chips instead of workspace numbers:
   one card-stock tab per page with windows, holding its apps' stickers; the one on screen is blue and
   hatched. Empty pages stay hidden, a dashed "+" opens one, and with one page in use only "+" shows.
   Dragging a task icon onto a chip moves that app's windows there; onto "+", to a new page. The
@@ -109,23 +103,10 @@ of its size (section 7). Both fonts are OFL, bundled in `fonts/` and loaded thro
 - **Cards:** 370 px wide, stacked on the right 4 px apart: clock, a quote that changes daily, a
   sticky note, music, and a to-do list to add to, tick and clear. The note and the list save to
   `~/.local/state/paper-shell/state-desk.json`. A screen too short for the stack wraps it into a second column.
-- **Dock:** an 820 x 86 px scrap at the bottom centre. Symbolic icons in `INK`, at most two in
-  colour, a pencil divider before the trash. Icons grow 12% on hover.
 
 ## 7. Engine gaps
 
-Checked against the repo's docs and the installed `mantle` binary.
-
-**Not in the engine:**
-
-| Gap | Effect here | Workaround | Change that would close it |
-| :--- | :--- | :--- | :--- |
-| Text is scissored to its border box (`renderer/src/layout/paint/build.rs:332`) | Caveat's last `d` or `l` loses its stem | Right padding of 15% of size on Caveat text | Clip text at its ink bounds |
-| No dashed strokes | A dashed groove has to be built from separate `M`/`L` and arc subpaths in Lua | Not built | `stroke_dash = { on, off }` on `path` and borders |
-| Constant stroke width | Pencil and marker lines have no pressure taper | Two passes with drift | A width that varies along the path, e.g. `stroke_width_end` |
-| No strike-through on text runs | Done todo items | A 1.6 px rect over the text | `strikethrough = true` beside `underline` |
-| Fonts load only by family name through fontconfig | Shipping a font needs a `fonts.conf` and `FONTCONFIG_FILE` set outside Lua | `run.sh` sets it | Font files in `fonts {}`, relative to `mantle.config_dir` |
-| `image` has no tile or nine-slice fit, and `background` takes no image | Tiling needs a shader | `paper.frag` tiles with `fract()` | `fit = "tile"`, an image background layer |
+**Not in the engine:** a nine-slice `image` fit, and an image as a `background`; `paper.frag` tiles the grain itself.
 
 **Limits with an in-engine route:**
 

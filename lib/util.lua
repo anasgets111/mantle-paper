@@ -1,4 +1,4 @@
--- Shared helpers without UI nodes. Trimmed from ~/.config/mantle/lib/util.lua.
+-- Shared helpers without UI nodes.
 local util = {}
 
 --- `fn` mapped over a signal, or applied once to a plain value.
@@ -26,6 +26,11 @@ function util.find(items, predicate)
             return item
         end
     end
+end
+
+--- The default of `mantle.audio`'s sinks or sources, or nil.
+function util.active(devices)
+    return util.find(devices, function(d) return d.active end)
 end
 
 function util.filter(items, predicate)

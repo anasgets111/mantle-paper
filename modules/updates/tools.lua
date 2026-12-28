@@ -1,4 +1,4 @@
--- Developer tools updated after the packages, ported from ~/.config/mantle/config/dev_tools.lua.
+-- Developer tools updated after the packages.
 -- Each has a name (its key in the saved `dev_tools` flags), the binary that must be on `PATH`, and
 -- argv commands run in order until the first non-zero exit. Everything runs as the user: `composer
 -- global update` under `pkexec` would leave `~/.config/composer` owned by root.

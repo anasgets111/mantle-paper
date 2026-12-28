@@ -28,7 +28,6 @@ local function capsule_shape(w, h)
         { op = "Z", points = {} },
     } }
 end
-M.capsule_shape = capsule_shape
 
 -- Keyboard focus: a blue pencil loop drawn just outside a w x h box, in place of the engine's
 -- square outline. Returns the focus signal (for the control's `focus_visible`) and the loop node.
@@ -43,20 +42,8 @@ local function focus_mark(name, w, h, seed)
     }
 end
 
--- A section heading in blue Caveat over its rows.
-function M.section(title, children, spacing)
-    return column {
-        spacing = theme.spacing.md,
-        width = "fill",
-        children = {
-            hand(title, theme.font.xxl, { font_weight = theme.BOLD, foreground = BLUE }),
-            column { spacing = spacing or theme.spacing.lg, width = "fill", children = children },
-        },
-    }
-end
-
 -- Button: a torn scrap of card stock that peels up on hover.
--- o = { id?, label, kind = "primary"|"plain"|"danger", width?, height?, size?, on_click, icon? }
+-- o = { id?, label, kind = "primary"|"plain"|"danger", width?, height?, size?, on_click }
 function M.button(o)
     local stock = theme.STOCK[o.kind or "plain"]
     local id = o.id or o.label
@@ -93,7 +80,7 @@ function M.button(o)
                     spacing = theme.spacing.sm,
                     align_h = "center",
                     align_v = "center",
-                    children = o.icon and { k.glyph(o.icon, theme.icon.md, stock[2]), label } or { label },
+                    children = { label },
                 },
             },
             mark,
@@ -170,7 +157,7 @@ function M.disc_button(o)
                 width = size,
                 height = size,
                 shape = k.torn_circle(size, o.seed or #o.icon),
-                color = o.color or theme.CARD,
+                color = theme.CARD,
                 shadows = k.lift(hovered),
                 animate = { shadows = { duration = 160 } },
                 fx = { rim = 1.4 },
@@ -388,7 +375,7 @@ function M.checkbox_row(o)
 end
 
 -- Slider: a pencil line with highlighter over the value and a red paper thumb.
--- o = { id, value = 0..1 signal|plain, on_change = fn(v, phase), width?, icon?, show_value?, max?, step? }
+-- o = { id, value = 0..1 signal|plain, on_change = fn(v, phase), width?, show_value?, max?, step? }
 -- `max` is the percent a full bar reads (default 100): a sink's bar spans 0 to 150%.
 function M.slider(o)
     local W = o.width or theme.controls.slider_w
@@ -404,7 +391,6 @@ function M.slider(o)
     end
     local focus, mark = focus_mark("paper.slider." .. (o.id or ""), W, theme.control.slider, W)
     local children = {}
-    if o.icon then children[#children + 1] = k.glyph(o.icon, theme.icon.control) end
     children[#children + 1] = rect {
         width = W,
         height = theme.control.slider,
@@ -580,7 +566,7 @@ function M.chip(label, color, seed)
 end
 
 -- Sticky note with a dog-eared corner, held by tape. o = { width, height?, seed, child, rotate?, tape?,
--- color? }; without `height` it fits its child.
+-- tape_rotate?, color?, fold_color?, shadows? }; without `height` it fits its child.
 function M.sticky(o)
     local w, f = o.width, theme.controls.sticky_fold
     local r = k.rng(o.seed or 1)
@@ -601,13 +587,14 @@ function M.sticky(o)
                     height = "fill",
                     shape = { commands = c },
                     background = o.color or theme.STICKY,
-                    shadows = theme.SHADOW.notes_rest,
+                    shadows = o.shadows or theme.SHADOW.notes_rest,
+                    animate = { shadows = { duration = 160, easing = "out_cubic" } },
                     effect = k.paper_fx { rim = 0, grain = 0.18 },
                 },
                 o.child,
                 path {
                     hittable = false,
-                    width = f, height = f, align_h = "end", align_v = "end", fill = theme.STICKY_FOLD,
+                    width = f, height = f, align_h = "end", align_v = "end", fill = o.fold_color or theme.STICKY_FOLD,
                     shadows = theme.SHADOW.fold,
                     commands = {
                         { op = "M", points = { 0, f } }, { op = "L", points = { f, 0 } },
@@ -618,7 +605,7 @@ function M.sticky(o)
         },
     }
     if o.tape ~= false then
-        children[2] = k.tape { width = theme.controls.sticky_tape_w, height = theme.controls.sticky_tape_h, translate = { y = -theme.spacing.sm }, rotate = 3, seed = o.seed or 1 }
+        children[2] = k.tape { width = theme.controls.sticky_tape_w, height = theme.controls.sticky_tape_h, translate = { y = -theme.spacing.sm }, rotate = o.tape_rotate or 3, seed = o.seed or 1 }
     end
     return rect { rotate = o.rotate or -2, padding = { top = theme.spacing.snug }, children = children }
 end
