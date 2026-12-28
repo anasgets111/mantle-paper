@@ -6,7 +6,8 @@ for _, screen in ipairs(mantle.screens:get() or {}) do
     height = math.min(height, screen.height)
 end
 local compact = height < 1000
-local SCALE = compact and 0.8 or 1.0
+-- The start menu and Settings need about 620 px at 0.8; a small screen set to 150 % has less.
+local SCALE = compact and math.min(0.8, height / 780) or 1.0
 
 local function s(base, min)
     if SCALE == 1.0 then return base end

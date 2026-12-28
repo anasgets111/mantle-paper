@@ -67,7 +67,11 @@ local entry = modal {
     reset_on_close = util.concat(model.reset, power.reset),
     card = rect {
         -- A click on bare paper cancels an armed power action.
-        on_click = function() power.disarm() end,
+        on_click = function()
+            power.disarm()
+            -- A press off the search field stops its typing.
+            model.search_focus:request()
+        end,
         cursor = "default",
         -- Laid down from the start button's corner: it lands a little turned and settles flat,
         -- under the host's slide and fade. The card is rebuilt per open, so `from` runs each time.

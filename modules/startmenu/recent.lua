@@ -25,7 +25,7 @@ local function icon_for(mime)
     return "document"
 end
 
---- The newest `LIMIT` bookmarks, newest first.
+--- Every bookmark, newest first.
 --- @return { uri: string, name: string, icon: string, at: string }[]
 function M.parse(xml)
     local files = {}
@@ -45,14 +45,28 @@ function M.parse(xml)
         end
     end
     table.sort(files, function(a, b) return a.at > b.at end)
-    return { table.unpack(files, 1, math.min(#files, LIMIT)) }
+    return files
 end
 
 M.files = state("startmenu.recent", {})
 
 function M.refresh()
     file.read(PATH, function(text)
-        M.files:set(M.parse(text))
+        local files, paths = M.parse(text), {}
+        for i = 1, math.min(#files, 200) do
+            -- Only a local file can be missing; anything else passes as "/".
+            paths[i] = percent_decode(files[i].uri:match("^file://(/.*)") or "/")
+        end
+        -- Prints the place of each one still on the disk.
+        local script = 'i=0; for f; do i=$((i+1)); [ -e "$f" ] && echo $i; done'
+        process.capture("sh", { "-c", script, "sh", table.unpack(paths) }, function(out)
+            if not out then return end
+            local kept = {}
+            for i in out:gmatch("%d+") do
+                if #kept < LIMIT then kept[#kept + 1] = files[tonumber(i)] end
+            end
+            M.files:set(kept)
+        end)
     end)
 end
 
@@ -63,9 +77,10 @@ function M.when(at, now)
     local stamp = os.time {
         year = tonumber(y), month = tonumber(mo), day = tonumber(d), hour = tonumber(h), min = tonumber(mi),
     }
-    -- `os.time` read the fields as local time; shift by the UTC offset to get the real instant.
-    local offset = os.time(os.date("*t", now)) - os.time(os.date("!*t", now))
-    stamp = stamp + offset
+    -- `os.time` read the fields as local time; shift by that day's UTC offset, summer time included.
+    local utc = os.date("!*t", stamp)
+    utc.isdst = os.date("*t", stamp).isdst
+    stamp = 2 * stamp - os.time(utc)
     if os.date("%Y%j", stamp) == os.date("%Y%j", now) then return (os.date("%I:%M %p", stamp):gsub("^0", "")) end
     return os.date("%b %d", stamp)
 end

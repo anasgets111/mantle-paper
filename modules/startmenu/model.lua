@@ -24,7 +24,7 @@ M.pressed = state("startmenu.pressed", "")
 M.search_focus = focus_target("startmenu.search")
 M.scroll = scroll("startmenu.list")
 
-M.reset = { M.view, M.query, M.selected, M.drag, M.pressed, M.scroll }
+M.reset = { M.pressed, M.scroll }
 
 local index = mantle.applications:map(search.index, {})
 
@@ -82,9 +82,9 @@ M.page = computed({ index, M.query, store.app_usage, M.view, apps.menu_pinned, r
     end, { title = "", layout = "list", items = {} })
 
 -- A new query or tab selects its first result when typing, nothing when browsing.
-M.page:on_change(function()
-    M.selected:set(M.query:get():match("%S") and 1 or 0)
-end)
+local function reselect() M.selected:set(M.query:get():match("%S") and 1 or 0) end
+M.query:on_change(reselect)
+M.view:on_change(reselect)
 
 function M.close()
     ui_state.close_modal(M.KIND)
@@ -108,7 +108,7 @@ function M.activate(item)
         M.open_uri(item.file.uri)
     elseif item.kind == "calc" then
         -- `process.detach`: a reaped child would take the clipboard selection with it.
-        process.detach("wl-copy", { item.value })
+        process.detach("wl-copy", { "--", item.value })
         M.close()
     end
 end
@@ -121,14 +121,6 @@ function M.show(view)
     end
     M.search_focus:request()
 end
-
--- The host resets these when it hides; switching straight to another modal must reset them too.
-ui_state.on_modal_close(M.KIND, function()
-    M.view:set("favourites")
-    M.query:set("")
-    M.selected:set(0)
-    M.drag:set { id = "", x = 0, y = 0 }
-end)
 
 -- The `on_drag` handler that marks `slot` held, and its reader.
 function M.track(slot)
@@ -144,9 +136,14 @@ function M.sink(slot, by)
     return M.held(slot):map(function(h) return h and by or 1 end)
 end
 
--- The recent-files list is read fresh on every open.
+-- Each open starts over and reads the recent files; resetting on close would show in the fade.
 ui_state.active_modal:on_change(function(kind)
-    if kind == M.KIND then recent.refresh() end
+    if kind ~= M.KIND then return end
+    M.view:set("favourites")
+    M.query:set("")
+    M.selected:set(0)
+    M.drag:set { id = "", x = 0, y = 0 }
+    recent.refresh()
 end)
 
 return M

@@ -12,6 +12,8 @@ local power = require("modules.startmenu.power")
 
 local M = {}
 
+local showing = require("lib.ui_state").modal_showing(model.KIND)
+
 local W, H = theme.startmenu.left_w, theme.startmenu.height
 local PAD_L, PAD_R = theme.startmenu.left_pad_left, theme.startmenu.left_pad_right
 local CONTENT_H = H - theme.startmenu.content_trim
@@ -125,6 +127,8 @@ local function search_line()
                 autofocus = true,
                 focus_target = model.search_focus,
                 on_change = function(text)
+                    -- Enter empties the field after it closed the menu; the results stay for the fade.
+                    if not showing:get() then return end
                     power.disarm()
                     model.query:set(text)
                 end,

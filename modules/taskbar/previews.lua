@@ -14,8 +14,13 @@ local M = {}
 
 local SHOT_W, SHOT_H, FRAME = theme.previews.shot_w, theme.previews.shot_h, theme.previews.frame
 local CARD_W, CARD_H = SHOT_W + 2 * FRAME, SHOT_H + FRAME + theme.previews.label_area_h
--- ponytail: at most 8 photos (about 2300 px); more windows of one app show as "+N". Upgrade: rows.
+-- ponytail: at most 8 photos, fewer where the narrowest screen ends first; more windows of one app show
+-- as "+N". Upgrade: rows.
 local MAX_CARDS = 8
+for _, screen in ipairs(mantle.screens:get() or {}) do
+    local room = screen.width - theme.previews.note_extra_w - theme.previews.overflow_w - theme.spacing.lg - theme.spacing.wide
+    MAX_CARDS = math.max(1, math.min(MAX_CARDS, room // (CARD_W + theme.previews.card_gap)))
+end
 
 -- Tips for the note's own controls: they hang off the note, so they need it as their parent.
 local note_tips = tooltip.new { id = "paper-taskbar-preview-tip", parent = "paper-taskbar-previews", side = "top" }

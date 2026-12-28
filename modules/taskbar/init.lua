@@ -104,16 +104,29 @@ local function task_list(output)
         end
         return out
     end)
-    return list {
+    local box, strip = geometry("taskbar.tasks.box." .. output), geometry("taskbar.tasks.strip." .. output)
+    local icons = list {
         direction = "horizontal",
         height = "fill",
         spacing = task_icon.SPACING,
+        geometry = strip,
         items = items,
         key = function(item) return item.key end,
         each = function(item)
             if item.divider then return divider_node(d) end
             return task_icon.new(item, ctx)
         end,
+    }
+    -- Too many apps are cut here, before they push the clock off the screen. Not while they fit or one
+    -- is dragged: the cut would take an icon's lift and its way to a page.
+    return rect {
+        width = "fill",
+        height = "fill",
+        geometry = box,
+        clip = computed({ box, strip, d.drag }, function(b, s, drag)
+            return s.width > b.width and not drag and "box" or "none"
+        end),
+        children = { icons },
     }
 end
 
@@ -168,7 +181,6 @@ local function bar(output)
                         start.workspaces(output),
                         pencil_divider(3),
                         task_list(output),
-                        rect { width = "fill" },
                         tray.new(output),
                         pencil_divider(5),
                         row { height = "fill", spacing = theme.spacing.snug, children = right },

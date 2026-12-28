@@ -5,7 +5,7 @@ local categories = require("modules.startmenu.categories")
 
 local M = {}
 
-local function field_score(text, needle, weight)
+local function field_score(text, needle, weight, letters)
     if text == "" then return -1 end
     if text == needle then return 5000 + weight end
     if text:sub(1, #needle) == needle then return 4000 + weight - math.min(99, #text - #needle) end
@@ -14,7 +14,7 @@ local function field_score(text, needle, weight)
         if text:sub(start - 1, start - 1):match("[%s%-%_%.%/]") then return 3000 + weight end
         return 2000 + weight - math.min(99, start - 1)
     end
-    return fuzzy(text, needle) and 1000 + weight - math.min(99, #text - #needle) or -1
+    return letters and fuzzy(text, needle) and 1000 + weight - math.min(99, #text - #needle) or -1
 end
 
 -- Launch count on a log scale plus a stepped recency bonus, so last hour's app is not buried.
@@ -50,8 +50,8 @@ function M.rank(index, text, usage, limit)
     local scored = {}
     for _, entry in ipairs(index) do
         local value = math.max(
-            field_score(entry.name, needle, 80),
-            field_score(entry.generic_name, needle, 60),
+            field_score(entry.name, needle, 80, true),
+            field_score(entry.generic_name, needle, 60, true),
             field_score(entry.keywords, needle, 40)
         )
         if value >= 0 then

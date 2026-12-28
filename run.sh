@@ -3,6 +3,8 @@
 # Usage: ./run.sh [check|update|autoupdate|login|setup]   PAPER_OUTPUT=<connector> pins every panel to one output.
 here=$(cd "$(dirname "$0")" && pwd)
 export FONTCONFIG_FILE="$here/fonts.conf"
+# Mantle opens terminal apps (Neovim) only when this is set.
+export TERMINAL="${TERMINAL:-xdg-terminal-exec}"
 case "$1" in
 check)
     ! command -v niri >/dev/null || niri validate -c "$here/niri.kdl" 2>/dev/null || { echo "niri.kdl is broken" >&2; exit 1; }

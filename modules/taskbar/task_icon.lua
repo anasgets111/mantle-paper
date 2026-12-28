@@ -259,9 +259,14 @@ function M.new(item, ctx)
             },
         },
     }
-    -- A running app's tooltip is its window preview; a closed pinned one gets its name.
-    if #item.wins == 0 then return ctx.tip(slot, name, item.name) end
-    slot.on_hover = ctx.preview_hover(name, item)
+    -- A running app's tooltip is its window preview; a closed pinned one gets its name. Both hear the
+    -- pointer leave, since the app can open or close under it.
+    local closed = #item.wins == 0
+    local tip, preview = ctx.tip(slot, name, item.name).on_hover, ctx.preview_hover(name, item)
+    slot.on_hover = function(on)
+        tip(on and closed)
+        preview(on and not closed)
+    end
     return slot
 end
 
