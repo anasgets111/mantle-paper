@@ -284,41 +284,6 @@ local caught_up = column {
     },
 }
 
-local list_view = column {
-    width = "fill",
-    spacing = theme.spacing.inset,
-    children = {
-        warning_note(),
-        caught_up,
-        rect { width = "fill", visible = has_packages, mask = list_fade, children = { package_list } },
-        caption(tools_line, {
-            width = "fill", wrap = "word", padding = { left = INDENT },
-            visible = tools_line:map(function(t) return t ~= "" end),
-        }),
-        row {
-            width = "fill",
-            spacing = theme.spacing.md,
-            children = {
-                caption(checked_line, {
-                    width = "fill", wrap = "word", align_v = "center", padding = { left = INDENT },
-                }),
-                rect {
-                    children = S.checking:map(function(on)
-                        return { button("check", on and "Checking…" or "Check now", "plain", S.check) }
-                    end),
-                },
-                rect {
-                    visible = computed({ has_packages, S.tools_runnable }, function(p, t) return p or #t > 0 end),
-                    children = has_packages:map(function(p)
-                        if p then return { button("install", "Update all", "primary", S.install) } end
-                        return { button("tools", "Update tools", "primary", S.update_tools) }
-                    end),
-                },
-            },
-        },
-    },
-}
-
 -- Running ---------------------------------------------------------------------------------------
 
 -- A pencil-drawn bar with a red marker stroke over the finished share; a sliding stroke while
@@ -482,6 +447,10 @@ mantle.clock:on_change(function()
     if at > 0 and mantle.clock:now() >= at then restart_now() end
 end)
 
+S.view:on_change(function(view)
+    if view == "running" then restart_at:set(0) end
+end)
+
 local function restart_buttons(n)
     if n == 0 then
         return button("restart", "Restart", "danger", function() restart_at:set(mantle.clock:now() + COUNTDOWN) end)
@@ -527,6 +496,44 @@ local restart_note = rect {
                 rect { align_h = "end", children = left:map(function(n) return { restart_buttons(n) } end) },
             },
         }, 93),
+    },
+}
+
+local list_view = column {
+    width = "fill",
+    spacing = theme.spacing.inset,
+    children = {
+        warning_note(),
+        restart_note,
+        caught_up,
+        rect { width = "fill", visible = has_packages, mask = list_fade, children = { package_list } },
+        caption(tools_line, {
+            width = "fill", wrap = "word", padding = { left = INDENT },
+            visible = tools_line:map(function(t) return t ~= "" end),
+        }),
+        row {
+            width = "fill",
+            spacing = theme.spacing.md,
+            children = {
+                caption(checked_line, {
+                    width = "fill", wrap = "word", align_v = "center", padding = { left = INDENT },
+                }),
+                rect {
+                    children = S.checking:map(function(on)
+                        return { button("check", on and "Checking…" or "Check now", "plain", S.check) }
+                    end),
+                },
+                rect {
+                    visible = computed({ has_packages, S.tools_runnable, S.checking }, function(p, t, on)
+                        return not on and (p or #t > 0)
+                    end),
+                    children = has_packages:map(function(p)
+                        if p then return { button("install", "Update all", "primary", S.install) } end
+                        return { button("tools", "Update tools", "primary", S.update_tools) }
+                    end),
+                },
+            },
+        },
     },
 }
 
@@ -610,11 +617,11 @@ local result_view = column {
             children = {
                 rect { width = "fill" },
                 rect {
-                    children = outcome:map(function(name)
+                    children = computed({ outcome, S.checking }, function(name, on)
                         if name == "failed" then
-                            return { button("retry", "Try again", "primary", S.install) }
+                            return { button("retry", on and "Checking…" or "Try again", "primary", S.install) }
                         elseif name == "issues" then
-                            return { button("retry-tools", "Retry failed tools", "primary", S.retry_tools) }
+                            return { button("retry-tools", on and "Checking…" or "Retry failed tools", "primary", S.retry_tools) }
                         end
                         return {}
                     end),

@@ -17,7 +17,7 @@ M.LIST = {
         -- Install the LTS and default to it, bring every installed major to its latest release, then
         -- prune the older releases within each major.
         run = {
-            { "fnm", "install", "--use", "lts-latest" },
+            { "fnm", "install", "lts-latest" },
             { "fnm", "default", "lts-latest" },
             { "bash", "-c",
                 "fnm ls | awk '$2 ~ /^v/ { sub(/\\..*/, \"\", $2); print $2 }' | sort -u | xargs -r -n1 fnm install" },
@@ -26,9 +26,6 @@ M.LIST = {
                     .. " | xargs -r -n1 fnm uninstall" },
         },
     },
-    -- fnm doesn't carry npm globals across versions: reinstall into the (possibly new) default Node.
-    { name = "mudslide", requires = "fnm", run = { { "npm", "i", "-g", "mudslide@0.38.1" } } },
-    { name = "pnpm globals", requires = "pnpm", run = { { "pnpm", "update", "-g" } } },
     { name = "Playwright", requires = "playwright-cli", run = { { "playwright-cli", "install-browser", "chromium" } } },
     { name = "Bun globals", requires = "bun", run = { { "bun", "update", "-g" } } },
     { name = "uv tools", requires = "uv", run = { { "uv", "tool", "upgrade", "--all" } } },

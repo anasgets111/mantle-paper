@@ -14,8 +14,10 @@ local FAILURE_PHRASES = {
     { "Files conflict with another package", "conflicting files" },
     { "Not enough disk space", "not enough free disk space", "no space left" },
     { "A package failed its signature check", "invalid or corrupted package", "signature from" },
+    { "Some packages don't fit together yet; try again tomorrow", "could not satisfy dependencies",
+        "conflicting dependencies" },
     { "Couldn't download; check the connection", "failed retrieving", "could not resolve host", "connection refused",
-        "timed out" },
+        "timed out", "cannot fetch updates" },
     { "Authentication failed", "authentication" },
 }
 
@@ -154,7 +156,9 @@ function M.on_push(run, u, now)
     if not ended and now - run.started_at < M.WATCHDOG then
         return nil
     elseif ended and u.install_error == nil and u.install_exit_code == 0 then
-        local counted = { expected = (u.install_total_steps or 0) > 0 and u.install_total_steps or run.expected }
+        -- No steps: nothing was installed. yay runs several transactions and the steps count only the last.
+        local steps = u.install_total_steps or 0
+        local counted = { expected = steps > 0 and math.max(steps, run.expected) or 0 }
         return #run.plan > 0 and copy(run, copy(counted, { stage = "tools", tool = 1 })) or finish(run, counted, now)
     end
     -- A half-upgraded system is the wrong place to rebuild a toolchain against, so no tools run.
@@ -181,7 +185,7 @@ end
 function M.check_ended(run, u)
     if not run.finished_at or run.read then return nil end
     local outcome = M.outcome(run)
-    if (outcome == "done" and #u.packages > 0)
+    if (outcome == "done" and (run.rechecked or u.check_error == nil and #u.packages > 0))
         or (outcome == "failed" and run.rechecked and u.check_error == nil and #u.packages == 0) then
         return copy(run, { rechecked = true, read = true })
     end
@@ -199,12 +203,10 @@ function M.phase(u, run)
         return "running"
     end
     local unread = run.finished_at and not run.read
-    if unread and M.outcome(run) ~= "done" then
+    if unread then
         return M.outcome(run)
     elseif #u.packages > 0 then
         return "pending"
-    elseif unread then
-        return "done"
     elseif u.checking then
         return "checking"
     end
@@ -315,8 +317,9 @@ function M.look(phase, u, run, ctx)
         look.title = "Checking for updates…"
         look.detail = checked and ("last checked " .. M.ago(checked, ctx.now)) or ""
     elseif phase == "check_failed" then
-        look.glyph, look.tone, look.title, look.warning = "warning", "red", "Couldn't check for updates",
+        look.glyph, look.title, look.warning = "warning", "Couldn't check for updates",
             M.plain(u.check_error)
+        look.stale = checked ~= nil and ctx.now - checked > 3 * 86400
     else
         look.detail = checked and ("checked " .. M.ago(checked, ctx.now)) or "not checked yet"
     end
@@ -335,6 +338,7 @@ end
 -- The widget shows only when there is something to act on.
 function M.worth_showing(phase, look)
     return phase == "pending" or phase == "running" or phase == "failed" or phase == "issues" or look.reboot
+        or look.stale == true
 end
 
 return M

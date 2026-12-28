@@ -60,8 +60,17 @@ return function()
     return { strip, rows.pane(tab, 1, {
         rows.heading("Checking", {
             rows.button("updates.check", "Check now", "plain", S.check),
+            rect {
+                visible = computed({ S.count, S.busy }, function(n, busy) return n > 0 and not busy end, false),
+                children = { rows.button("updates.install", "Update all", "primary", S.install) },
+            },
         }),
         rows.line({ rows.label(status) }, { rows.caption(ago:map(function(a) return "checked " .. a end)) }),
+        rect {
+            width = "fill",
+            visible = S.look:map(function(l) return l.warning ~= "" end),
+            children = { rows.note(S.look:map(function(l) return l.warning end)) },
+        },
         rows.line({ rows.label("Check") }, {
             rows.dropdown {
                 id = "updates.interval",
