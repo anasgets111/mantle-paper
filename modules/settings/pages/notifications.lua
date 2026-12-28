@@ -62,7 +62,7 @@ local SOUNDS = { { "message", "Message" }, { "bell", "Bell" }, { "complete", "Ch
 local TIERS = { { "low", "Low" }, { "normal", "Normal" }, { "critical", "Critical" } }
 local sounds = persistent_table {
     path = paths.state("state-settings.json"),
-    defaults = { notification_sounds = {} },
+    defaults = { notification_sounds = {}, dnd = false },
 }
 local function sound_path(name) return SOUND_DIR .. name .. ".oga" end
 local function apply_sounds(chosen)
@@ -70,6 +70,12 @@ local function apply_sounds(chosen)
 end
 sounds.notification_sounds:on_change(apply_sounds)
 apply_sounds(sounds.notification_sounds:get())
+
+-- The engine forgets do not disturb too. `before` is nil on its first push, which must not reach the file.
+sounds.dnd:on_change(function(on) notes:set_dnd(on) end)
+notes:on_change(function(n, before)
+    if before and n.dnd ~= before.dnd then sounds:set("dnd", n.dnd) end
+end)
 
 local function sound_rows()
     local list = {}
