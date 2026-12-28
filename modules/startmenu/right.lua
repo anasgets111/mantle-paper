@@ -29,7 +29,7 @@ local PLACES = {
 local function terminal()
     local term = os.getenv("TERMINAL")
     -- An exported but empty $TERMINAL is truthy in Lua.
-    process.detach((term and term ~= "") and term or "kitty", {})
+    process.detach((term and term ~= "") and term or "xdg-terminal-exec", {})
     model.close()
 end
 

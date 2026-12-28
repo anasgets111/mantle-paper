@@ -22,6 +22,19 @@ local pending = state("startmenu.power_armed", "")
 local deadline = state("startmenu.power_at", 0)
 M.reset = { pending, deadline }
 
+-- pacman dies at once on a shutdown, leaving the system half replaced. Only once packages are being
+-- written: an update stuck earlier must not keep the computer on.
+local function unless_updating(command)
+    return function()
+        local u = mantle.updates:get()
+        if u and u.installing and u.install_current_step > 0 then
+            process.detach("notify-send", { "-u", "critical", "An update is installing", "Try again when it is done." })
+        else
+            process.detach("systemctl", { command })
+        end
+    end
+end
+
 local ACTIONS = {
     { key = "lock", label = "Lock", icon = "lock", stock = "plain",
         run = function() mantle.lock:lock() end },
@@ -30,9 +43,9 @@ local ACTIONS = {
     { key = "suspend", label = "Suspend", icon = "suspend", stock = "plain",
         run = function() process.detach("systemctl", { "suspend" }) end },
     { key = "reboot", label = "Restart", doing = "Restarting", icon = "reboot", stock = "danger", confirm = true,
-        run = function() process.detach("systemctl", { "reboot" }) end },
+        run = unless_updating("reboot") },
     { key = "poweroff", label = "Shut down", doing = "Shutting down", icon = "poweroff", stock = "danger", confirm = true,
-        run = function() process.detach("systemctl", { "poweroff" }) end },
+        run = unless_updating("poweroff") },
 }
 for _, a in ipairs(ACTIONS) do ACTIONS[a.key] = a end
 -- Quick settings' Power page lists the same actions.

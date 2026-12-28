@@ -21,6 +21,10 @@ login)
 update)
     # Check the new version in a copy first: one that needs a newer Mantle would not start at the next login.
     set -e
+    [ "$(df --output=avail -k "$HOME" | tail -n 1)" -gt 5242880 ] ||
+        notify-send -u critical "The disk is almost full" "Delete files you don't need, or updates will stop." || true
+    # yay never removes old downloads and built packages.
+    find "${XDG_CACHE_HOME:-$HOME/.cache}/yay/mantle-bin" -maxdepth 1 -type f -name 'mantle-*.tar.*' -mtime +14 -delete 2>/dev/null || true
     skipped() { notify-send "Paper was not updated" "$1" || true; exit 1; }
     git -C "$here" fetch -q
     new=$(mktemp -d)

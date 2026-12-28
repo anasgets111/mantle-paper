@@ -21,7 +21,8 @@ declare -A groups=(
     [office]="wordcraft gridcraft deckcraft ttf-ms-fonts"
     [chat]="telegram-desktop zoom thunderbird"
     [help]="rustdesk"
-    [printing]="cups cups-pk-helper system-config-printer nss-mdns simple-scan sane-airscan ipp-usb"
+    [printing]="cups cups-pk-helper system-config-printer nss-mdns simple-scan sane-airscan ipp-usb
+        gutenprint foomatic-db-engine foomatic-db"
     [developer]="neovim github-cli git-lfs ripgrep fd fzf jq bat eza zoxide starship just clang
         podman podman-compose podman-docker rustup uv pnpm fnm zed"
     [gaming]="steam gamemode lib32-gamemode mangohud heroic-games-launcher-bin"

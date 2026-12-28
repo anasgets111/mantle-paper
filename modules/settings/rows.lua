@@ -140,11 +140,12 @@ end
 -- the page's list: the notebook finds it in `R.strips` and pins it above the scrolling rows.
 R.tab_states = {}
 R.strips = setmetatable({}, { __mode = "k" })
-function R.tabs(page, names, width)
+function R.tabs(page, names, width, visible)
     local chosen = state("settings." .. page .. ".tab", 1)
     R.tab_states[page] = chosen
     local strip = rect {
         width = "fill",
+        visible = visible,
         height = R.PITCH * 2,
         children = {
             rect { width = "fill", align_v = "end", translate = { y = 3 }, children = { c.divider(R.WIDTH, false, #page) } },

@@ -8,6 +8,7 @@ local rows = require("modules.settings.rows")
 local ui_state = require("lib.ui_state")
 local icons = require("modules.settings.icons")
 local phone_tab = require("modules.settings.pages.phone")
+local phone = require("modules.phone.service")
 
 local bt = mantle.bluetooth
 
@@ -156,7 +157,7 @@ return {
         end
     end,
     build = function()
-        local strip, tab = rows.tabs("bluetooth", { "Bluetooth", "Phone" })
+        local strip, tab = rows.tabs("bluetooth", { "Bluetooth", "Phone" }, nil, phone.available)
         return { strip, rows.pane(tab, 1, bluetooth_rows()), rows.pane(tab, 2, { phone_tab() }) }
     end,
 }
