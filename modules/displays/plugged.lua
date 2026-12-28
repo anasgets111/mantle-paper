@@ -18,7 +18,9 @@ local plugged = state("displays.plugged", "")
 -- Keep was pressed: the note closes once the change is saved, and stays if the engine refuses.
 local keeping = false
 -- A choice's second half: { on = names to wait for, off = the screen to turn off once they are lit }.
-local after
+-- Named, because lighting a screen reloads the config and a local would be lost.
+---@type StateSignal<{ on: string[], off: string }|false>
+local after = state("displays.plugged.after", false)
 
 local function find(s, name)
     for _, o in ipairs(s and s.outputs or {}) do
@@ -64,15 +66,15 @@ local function forget_off(s)
 end
 
 local function finish(now, before)
-    if after and before and before.pending and not now.pending then after = nil end
-    if after then
-        for _, name in ipairs(after.on) do
+    if before and before.pending and not now.pending then after:set(false) end
+    local rest = after:get()
+    if rest then
+        for _, name in ipairs(rest.on) do
             local o = find(now, name)
             if not o or not o.enabled then return end
         end
-        local off = after.off
-        after = nil
-        outputs:set(off, { enabled = false })
+        after:set(false)
+        outputs:set(rest.off, { enabled = false })
     end
 end
 
@@ -80,10 +82,12 @@ outputs:on_change(function(now, before)
     if not now then return end
     local name = offer(now, before)
     if name then
-        keeping, after = false, nil
+        keeping = false
+        after:set(false)
         plugged:set(name)
     elseif plugged:get() ~= "" and not find(now, plugged:get()) then
-        keeping, after = false, nil
+        keeping = false
+        after:set(false)
         plugged:set("")
     end
     if now.error then
@@ -130,7 +134,7 @@ local function use(on, off)
     end
     if not off or off == "" then return changed end
     if changed then
-        after = { on = on, off = off }
+        after:set({ on = on, off = off })
     else
         outputs:set(off, { enabled = false })
     end

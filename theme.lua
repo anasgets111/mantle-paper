@@ -353,7 +353,6 @@ theme.desk = {
     overview_blur = 32,
     quote_h = s(136),
     quote_pad_right = s(44),
-    task_text_w = s(130),
     todo_field_inset = s(60),
     todo_h = s(116),
     top = s(18),

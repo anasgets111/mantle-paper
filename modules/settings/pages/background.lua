@@ -12,6 +12,7 @@ local tips = require("modules.settings.tips")
 local icons = require("components.icons")
 local wallpaper = require("lib.wallpaper")
 local ui_state = require("lib.ui_state")
+local displays = require("modules.displays.pending")
 
 -- Four photos to a 672 px row: 152 px cells 14 px apart. A cell is four rules tall; the grid shows
 -- three rows and scrolls the rest.
@@ -257,14 +258,15 @@ local function display_row()
     local options = mantle.screens:map(function(screens)
         local list = { { "", "All displays" } }
         for _, s in ipairs(screens or {}) do
-            local model = s.model ~= "" and s.model or nil
-            list[#list + 1] = { s.name, model and (s.name .. " · " .. model) or s.name }
+            local label = displays.label(s.name)
+            local twin = util.find(screens, function(o) return o.name ~= s.name and displays.label(o.name) == label end)
+            list[#list + 1] = { s.name, twin and (label .. " · " .. s.name) or label }
         end
         return list
     end)
     local hint = computed({ target, wallpaper.overrides }, function(t, names)
         if t ~= "" or #names == 0 then return "" end
-        return "replaces " .. table.concat(names, ", ") .. "'s own"
+        return "replaces " .. table.concat(util.map(names, displays.label), ", ") .. "'s own"
     end, "")
     return column {
         width = "fill",

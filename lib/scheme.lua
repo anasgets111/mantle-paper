@@ -17,6 +17,7 @@ local QT6CT = "~/.config/qt6ct/qt6ct.conf"
 local SCHEMES = HOME .. "/.local/share/color-schemes/"
 local THEMES = HOME .. "/.local/share/themes/"
 local GTK4_COLOURS = "~/.config/gtk-4.0/mantle-colours.css"
+local GTK4_CSS = "~/.config/gtk-4.0/gtk.css"
 -- GTK4 re-parses `gtk.css` and its imports when a portal preference changes. Reduced motion is the
 -- one whose 50 ms flip shows nothing; detached, so a shell reload cannot strand the user's value.
 local LIBADWAITA_REFRESH = [[k="org.gnome.desktop.a11y.interface reduced-motion"; v=$(gsettings get $k)
@@ -228,6 +229,10 @@ local function apply(mode)
         end
         write_gtk_theme(out, settle)
         write_qt_scheme(out.qt, settle)
+        -- libadwaita reads the colours only through the user's `gtk.css`; one already there stays as it is.
+        file.read(GTK4_CSS, function(_, err)
+            if tostring(err):match("No such file") then file.write(GTK4_CSS, '@import url("mantle-colours.css");\n') end
+        end)
         file.write(GTK4_COLOURS, out.colours, nil, function(changed, err)
             if err then log.warn("scheme:", err) end
             gtk4_changed = changed == true

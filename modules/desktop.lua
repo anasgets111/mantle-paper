@@ -87,6 +87,8 @@ local function release_keyboard()
     release:set(true)
     timer(50, function() release:set(false) end)
 end
+-- A reload clears that timer but keeps the state.
+if release:get() then timer(50, function() release:set(false) end) end
 -- A workspace switch while typing would otherwise leave the keyboard on the desk.
 mantle.workspaces:map(function(w)
     local active = {}
@@ -168,16 +170,12 @@ end
 local function todo_row(i, item)
     local name = "paper.todo.row." .. i
     local hovered = hover(name)
-    local label = body(item.text, theme.font.control, {
-        max_width = CARD_W - theme.desk.task_text_w,
-        elide = "end",
-        foreground = item.done and INK_SOFT or INK,
-        align_v = "center",
-    })
     return row {
         width = "fill",
         spacing = theme.spacing.snug,
         hover = hovered,
+        cursor = "grab",
+        on_double_click = function() end, -- two quick clicks here must not put the card back
         children = {
             rect {
                 cursor = "pointer",
@@ -185,14 +183,12 @@ local function todo_row(i, item)
                 on_click = function() edit_todo(function(l) l[i].done = not l[i].done end) end,
                 children = { checkbox(theme.icon.label, item.done) },
             },
-            item.done and rect {
+            body({ { text = item.text, strikethrough = item.done } }, theme.font.control, {
+                width = "fill",
+                wrap = "word",
+                foreground = item.done and INK_SOFT or INK,
                 align_v = "center",
-                children = {
-                    label,
-                    rect { width = "fill", height = 1.6, align_v = "center", translate = { y = 1 }, background = INK },
-                },
-            } or label,
-            rect { width = "fill" },
+            }),
             rect {
                 cursor = "pointer",
                 accessible_name = "Remove " .. item.text,
@@ -418,6 +414,8 @@ local music_card = card {
                 spacing = theme.spacing.binding,
                 padding = { left = theme.spacing.section },
                 hittable = has_player,
+                cursor = "grab",
+                on_double_click = function() end, -- Next pressed twice must not put the card back
                 opacity = has_player:map(function(v) return v and 1 or 0.35 end),
                 children = {
                     rect {
@@ -450,13 +448,24 @@ local music_card = card {
 -- stays where it was dropped across restarts. Double-click puts it back in its slot.
 local positions = persistent_table { path = paths.state("positions.json"), defaults = {} }
 
-local function draggable(name, node)
+local function draggable(name, node, output)
     -- `live` holds the card's offset from press until the saved value catches up: the file write
     -- is asynchronous, and dropping `live` on release would flash the old position for a frame.
     ---@type StateSignal<{ x: number, y: number }|false>
     local live = state("paper.drag." .. name, false)
     local dragging = state("paper.dragging." .. name, false)
     local saved = positions[name]
+    local slot, desk_area = geometry("paper.slot." .. name .. "." .. output), geometry("paper.cards." .. output)
+    -- One offset serves every screen and scale, so a card dropped on a wide TV could sit off a laptop.
+    local function inside(o)
+        local g, area = slot:get(), desk_area:get()
+        local x, y = o.x or 0, o.y or 0
+        if g.width == 0 or area.width == 0 then return { x = x, y = y } end
+        return {
+            x = math.floor(math.max(-g.x, math.min(x, area.width - g.x - g.width))),
+            y = math.floor(math.max(-g.y, math.min(y, area.height - g.y - g.height))),
+        }
+    end
     saved:on_change(function()
         if not dragging:get() then live:set(false) end
     end)
@@ -464,23 +473,24 @@ local function draggable(name, node)
     -- The handler sits on this unmoved slot: on_drag maps the pointer back through the node's own
     -- transform, so on the moving card each step would cancel itself and the card would slip.
     return rect {
+        geometry = slot,
         align_h = "end",
         z = live:map(function(l) return l and 10 or 0 end),
         cursor = dragging:map(function(d) return d and "grabbing" or "grab" end),
         on_drag = function(_, pointer, phase)
             if phase == "start" then
-                local o = live:get() or saved:get() or {}
-                grab = { px = pointer.x, py = pointer.y, x = o.x or 0, y = o.y or 0 }
+                local o = inside(live:get() or saved:get() or {})
+                grab = { px = pointer.x, py = pointer.y, x = o.x, y = o.y }
                 dragging:set(true)
                 live:set({ x = grab.x, y = grab.y })
             elseif grab then
-                local o = { x = math.floor(grab.x + pointer.x - grab.px), y = math.floor(grab.y + pointer.y - grab.py) }
+                local o = inside({ x = grab.x + pointer.x - grab.px, y = grab.y + pointer.y - grab.py })
                 live:set(o)
                 if phase == "end" then
+                    local was = grab
                     grab = nil
                     dragging:set(false)
-                    local was = saved:get() or {}
-                    if (was.x or 0) == o.x and (was.y or 0) == o.y then
+                    if was.x == o.x and was.y == o.y then
                         live:set(false) -- no move, so no write will come back to settle it
                     else
                         positions:set(name, o)
@@ -494,10 +504,8 @@ local function draggable(name, node)
         end,
         children = {
             rect {
-                translate = computed({ saved, live }, function(sv, l)
-                    local o = l or sv or {}
-                    return { x = o.x or 0, y = o.y or 0 }
-                end, { x = 0, y = 0 }),
+                translate = computed({ saved, live, slot, desk_area }, function(sv, l) return inside(l or sv or {}) end,
+                    { x = 0, y = 0 }),
                 hover = field_cards[name],
                 scale = dragging:map(function(d) return d and 1.03 or 1 end),
                 animate = { scale = { duration = 120, easing = "out_cubic" } },
@@ -616,14 +624,15 @@ M.cards = panel {
             line_spacing = theme.spacing.sm,
             align_h = "end",
             children = {
-                draggable("clock", clock_card),
-                draggable("quote", quote_card),
-                draggable("note", note_card),
-                draggable("music", music_card),
-                draggable("todo", todo_card(output, max_height)),
+                draggable("clock", clock_card, output),
+                draggable("quote", quote_card, output),
+                draggable("note", note_card, output),
+                draggable("music", music_card, output),
+                draggable("todo", todo_card(output, max_height), output),
             },
         }
         return rect {
+            geometry = geometry("paper.cards." .. output),
             width = "fill",
             height = "fill",
             children = {

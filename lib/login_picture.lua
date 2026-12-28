@@ -2,6 +2,7 @@
 -- creates the folder where that login screen is set up; without it nothing is copied.
 local wallpaper = require("lib.wallpaper")
 
+local STORE = require("lib.paths").state("state.json")
 local FOLDER = "/var/lib/paper-login"
 -- The picture lands before the file that names it, and each through a rename, so a login never reads half.
 local COPY = [[
@@ -19,7 +20,8 @@ local last
 local function sync()
     local now = shown:get()
     -- Before the stored choice loads, `shown` is the paper default.
-    if mantle.storage:get() == nil or now == last then return end
+    local files = mantle.storage:get()
+    if not (files and files.contents[STORE]) or now == last then return end
     last = now
     local path, fit = now:match("^(.*)\n(.-)$")
     local name = "picture." .. (path:match("%.(%w+)$") or "png"):lower()
