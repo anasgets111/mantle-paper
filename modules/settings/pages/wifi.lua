@@ -332,7 +332,6 @@ local function vpn_rows()
                     },
                 })
             end
-            if #list == 0 then list[1] = rows.note("No VPN profiles saved in NetworkManager.") end
             return list
         end),
     }
@@ -369,9 +368,11 @@ return {
         ui_state.modal_showing("settings"):on_change(function(open)
             if open then more_open:set(false) end
         end)
-        list[#list + 1] = rows.heading("VPN")
-        list[#list + 1] = vpn_error_row()
-        list[#list + 1] = vpn_rows()
+        list[#list + 1] = column {
+            width = "fill",
+            visible = net:map(function(n) return #(n.vpns or {}) > 0 end, false),
+            children = { rows.heading("VPN"), vpn_error_row(), vpn_rows() },
+        }
         return list
     end,
 }

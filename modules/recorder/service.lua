@@ -250,13 +250,13 @@ local function announce_saved(exit_code)
     if path == "" then return end
     -- `nil` is a signal: killed or crashed, so the file has no index.
     if exit_code ~= 0 then
-        notify({ "-u", "critical", "Recording failed", string.format("gpu-screen-recorder %s; see `mantle log`",
-            exit_code and "exited " .. exit_code or "stopped unexpectedly") })
+        log.warn("gpu-screen-recorder", exit_code and "exited " .. exit_code or "was killed")
+        notify({ "-u", "critical", "Recording failed", "It stopped by itself, so the video may not play." })
         return
     end
     local duration = format_elapsed(elapsed_at(mantle.clock:now()))
     process.capture("notify-send", {
-        "-a", "Screen Recorder", "-i", "media-record", "-t", "8000",
+        "-a", "Screen Recorder", "-i", "media-record",
         "-A", "default=Play", "-A", "play=Play", "-A", "folder=Show in folder",
         "Recording saved", string.format("%s · %s", duration, path:match("[^/]+$")),
     }, function(chosen)

@@ -90,6 +90,18 @@ function util.linger(signal, ms)
     end)
 end
 
+-- An `on_wheel` that calls `fn(n)` with whole notches, positive away from the user. A touchpad sends
+-- fractions, which add up here; turning back starts over.
+function util.notches(fn)
+    local rest = 0
+    return function(_, steps)
+        local total = (rest * steps < 0 and 0 or rest) + steps
+        local whole = math.modf(total + (total < 0 and -1e-4 or 1e-4))
+        rest = total - whole
+        if whole ~= 0 then fn(math.floor(whole)) end
+    end
+end
+
 -- Whitespace off both ends. Parenthesised: `gsub` also returns its count.
 function util.trim(text)
     return (tostring(text or ""):gsub("^%s+", ""):gsub("%s+$", ""))

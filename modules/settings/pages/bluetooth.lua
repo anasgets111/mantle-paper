@@ -108,7 +108,7 @@ local function bluetooth_rows()
         column {
             width = "fill",
             visible = bt:map(function(b) return not b.available end, true),
-            children = { rows.note("No Bluetooth adapter, or bluetoothd isn't running.") },
+            children = { rows.note("Bluetooth isn't available on this computer.") },
         },
         column {
             width = "fill",

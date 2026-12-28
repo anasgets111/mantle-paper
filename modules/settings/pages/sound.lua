@@ -23,8 +23,8 @@ end
 local function ceiling(kind) return kind == "sinks" and 150 or 100 end
 
 -- One wheel notch is 5%, as on the taskbar's volume icon.
-local function nudge(volume, steps, max)
-    return math.max(0, math.min(max or 100, math.floor((volume or 0) + steps * 5 + 0.5)))
+local function nudge(volume, notches, max)
+    return math.max(0, math.min(max or 100, math.floor((volume or 0) + notches * 5 + 0.5)))
 end
 
 -- Volume and mute of whichever device is the default: one row that follows the radio choice.
@@ -61,10 +61,10 @@ local function level_row(kind, icon, muted_icon)
                 local d = current()
                 if d then audio:set_volume(d.id, math.floor(v * ceiling(kind) + 0.5)) end
             end,
-            on_wheel = function(_, steps)
+            on_wheel = util.notches(function(n)
                 local d = current()
-                if d then audio:set_volume(d.id, nudge(d.volume, steps, ceiling(kind))) end
-            end,
+                if d then audio:set_volume(d.id, nudge(d.volume, n, ceiling(kind))) end
+            end),
         },
     }, {
         rows.caption(audio:map(function(a)
@@ -83,7 +83,7 @@ local function device_row(kind, label, set_default, empty)
             local a = audio:get()
             local options = {}
             for _, d in ipairs(a and a[kind] or {}) do
-                options[#options + 1] = { d.id, rows.clip(d.name, 60) }
+                options[#options + 1] = { d.id, d.name }
             end
             if #options == 0 then return { rows.note(empty) } end
             return {
@@ -106,8 +106,7 @@ local function device_row(kind, label, set_default, empty)
 end
 
 -- One card: its name and its profile (available ones only, plus the active one), then, under that
--- profile, the ports it can route to. A choice of one has nothing to pick and is left out. The
--- wheel never steps these: scrolling past would cut the sound.
+-- profile, the ports it can route to. A choice of one has nothing to pick and is left out.
 local function card_rows(card)
     local list = {
         rows.line({ icons.glyph("sound", theme.icon.md), rows.label(card.name, { tip = "sound.card." .. card.device, font_weight = theme.BOLD }) }),
@@ -115,7 +114,7 @@ local function card_rows(card)
     local profiles = {}
     for _, p in ipairs(card.profiles) do
         if p.available or p.index == card.active then
-            profiles[#profiles + 1] = { p.index, rows.clip(p.description, 56) }
+            profiles[#profiles + 1] = { p.index, p.description }
         end
     end
     if #profiles > 1 then
@@ -124,7 +123,6 @@ local function card_rows(card)
                 id = "sound.profile." .. card.device,
                 label = card.name .. " profile",
                 width = theme.settings.sound_device_w,
-                wheel = false,
                 options = profiles,
                 value = audio:map(function(a)
                     local now = util.find(a.cards, function(x) return x.device == card.device end)
@@ -137,7 +135,7 @@ local function card_rows(card)
     local ports = {}
     for _, p in ipairs(card.ports) do
         if p.available and util.index_of(p.profiles, card.active) then
-            ports[#ports + 1] = { p.index, rows.clip(p.description, 40), p.direction }
+            ports[#ports + 1] = { p.index, p.description, p.direction }
         end
     end
     for _, dir in ipairs({ "output", "input" }) do
@@ -148,7 +146,6 @@ local function card_rows(card)
                     id = "sound.port." .. card.device .. "." .. dir,
                     label = dir == "output" and "Plays through" or "Listens on",
                     width = theme.settings.sound_device_w,
-                    wheel = false,
                     options = options,
                     value = audio:map(function(a)
                         local now = util.find(a.cards, function(x) return x.device == card.device end)
@@ -212,10 +209,10 @@ local function app_rows()
                             width = theme.settings.sound_app_level_w,
                             value = live:map(function(s) return s and (s.volume or 0) / 100 or 0 end),
                             on_change = function(v) audio:set_app_volume(app.id, math.floor(v * 100 + 0.5)) end,
-                            on_wheel = function(_, steps)
+                            on_wheel = util.notches(function(n)
                                 local now = live:get()
-                                if now then audio:set_app_volume(app.id, nudge(now.volume, steps)) end
-                            end,
+                                if now then audio:set_app_volume(app.id, nudge(now.volume, n)) end
+                            end),
                         },
                     }, {
                         c.checkbox_row {

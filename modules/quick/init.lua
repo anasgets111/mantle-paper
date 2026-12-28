@@ -71,10 +71,11 @@ local nudge_volume, nudge_mic = nudge("sinks", MAX_VOLUME), nudge("sources", 100
 -- The taskbar's speaker wheel, so both stop at the same ceiling.
 M.nudge_volume = nudge_volume
 
-local function nudge_brightness(_, steps)
+-- Whole notches: the level reads back as a whole percent, which would lose a touchpad's fractions.
+local nudge_brightness = util.notches(function(n)
     local b = mantle.brightness:get()
-    if b then mantle.brightness:set(math.max(1, math.min(100, b.percent + steps * 5))) end
-end
+    if b then mantle.brightness:set(math.max(1, math.min(100, b.percent + n * 5))) end
+end)
 
 -- Header ----------------------------------------------------------------------------------------
 

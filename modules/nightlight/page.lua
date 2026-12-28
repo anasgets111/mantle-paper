@@ -1,6 +1,7 @@
 -- The "Night light" section of Settings › Displays: on/off, warmth, and the schedule. Called by the
 -- Displays page; returns one column of ruled rows.
 local theme = require("theme")
+local util = require("lib.util")
 local k = require("lib.paper")
 local c = require("components.controls")
 local icons = require("components.icons")
@@ -13,9 +14,9 @@ local STEP = 30 -- minutes per click or wheel notch
 local installed = nightlight.installed:map(function(v) return v ~= false end)
 local supported = nightlight.supported
 
-local function nudge_warmth(_, steps)
-    nightlight.set_temperature((store.temperature:get() or 4000) - steps * 250)
-end
+local nudge_warmth = util.notches(function(n)
+    nightlight.set_temperature((store.temperature:get() or 4000) - n * 250)
+end)
 
 -- A time picker: chevron discs either side of the time, the wheel steps it too.
 local function time_picker(key, name)
@@ -31,7 +32,7 @@ local function time_picker(key, name)
         spacing = theme.spacing.xxs,
         align_v = "center",
         accessible_name = name,
-        on_wheel = function(_, steps) step(steps > 0 and 1 or -1) end,
+        on_wheel = util.notches(step),
         children = {
             disc(-1, "chevron-left", "Earlier"),
             k.hand(store[key]:map(nightlight.format_time), theme.font.heading, {

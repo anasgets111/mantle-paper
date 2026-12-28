@@ -143,13 +143,18 @@ local function names(ids)
     end
     for i, id in ipairs(ids) do
         if count[out[i]] > 1 then out[i] = out[i] .. " (" .. id:gsub("%.desktop$", "") .. ")" end
-        out[i] = rows.clip(out[i], 44)
     end
     return out
 end
 
 -- One ruled row: the category on the left, a dropdown of its apps on the right.
 local function chooser(id, label, current, ids, on_pick, empty)
+    -- NoDisplay entries are helpers or twins (kitty's "open with", Chrome's second file), not apps to pick.
+    local applications = mantle.applications:get()
+    ids = util.filter(ids, function(app)
+        local e = apps.by_id(applications, (app:gsub("%.desktop$", "")))
+        return app == current or not (e and e.no_display)
+    end)
     if #ids == 0 then return rows.line({ rows.label(label) }, { rows.caption(empty) }) end
     local labels, options = names(ids), {}
     for i, app in ipairs(ids) do options[i] = { app, labels[i] } end
@@ -180,12 +185,7 @@ local function terminal_rows(data)
     if t.missing then
         return rows.line({ rows.label("Terminal") }, { rows.caption("needs xdg-terminal-exec") })
     end
-    -- NoDisplay helpers (kitty's "open with" entry) are not terminals to pick.
-    local applications = mantle.applications:get()
-    local ids = util.filter(t.ids, function(id)
-        local e = apps.by_id(applications, (id:gsub("%.desktop$", "")))
-        return not (e and e.no_display)
-    end)
+    local ids = util.concat({}, t.ids)
     if t.default and not util.index_of(ids, t.default) then ids[#ids + 1] = t.default end
     return chooser("terminal", "Terminal", t.default, ids, set_terminal, "no terminal emulator installed")
 end
@@ -212,8 +212,7 @@ return {
         return {
             rows.heading("Opens with"),
             body(),
-            rows.note("Apps whose desktop entry lists the type are offered. A pick is saved in "
-                .. "~/.config/mimeapps.list; the terminal goes first in xdg-terminals.list.", 2),
+            rows.note("Only apps that can open that kind of file are listed.", 1),
         }
     end,
 }

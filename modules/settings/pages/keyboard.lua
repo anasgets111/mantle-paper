@@ -1,6 +1,7 @@
 -- Keyboard page: the configured layouts, by name, and the lock keys. Layouts are added in the
 -- compositor's input config.
 local theme = require("theme")
+local util = require("lib.util")
 local k = require("lib.paper")
 local c = require("components.controls")
 local rows = require("modules.settings.rows")
@@ -55,11 +56,13 @@ local function backlight_rows()
                     width = theme.settings.backlight_slider_w,
                     value = kbd:map(function(s) return (s.backlight_percent or 0) / 100 end, 0),
                     on_change = function(v) kbd:set_backlight(v * 100) end,
-                    on_wheel = function(_, steps)
+                    -- Many keyboard lights have 2 or 3 levels; a smaller step rounds back to where it was.
+                    step = 0.3,
+                    on_wheel = util.notches(function(n)
                         local now = kbd:get()
                         local pct = now and now.backlight_percent
-                        if pct then kbd:set_backlight(math.max(0, math.min(100, pct + steps * 5))) end
-                    end,
+                        if pct then kbd:set_backlight(math.max(0, math.min(100, pct + n * 30))) end
+                    end),
                 },
             }),
         },
@@ -75,7 +78,7 @@ return {
                 rows.caption(kbd:map(function(s) return s.active_layout ~= "" and ("now: " .. s.active_layout) or "" end, "")),
             }),
             layout_rows(),
-            rows.note("Add or reorder layouts in your compositor's input config.", 1),
+            rows.note("To add a language, ask whoever set up this computer.", 1),
             rows.heading("Lock keys"),
             rows.line({ lock_key("Caps Lock", "caps_lock"), lock_key("Num Lock", "num_lock"), lock_key("Scroll Lock", "scroll_lock") }),
             backlight_rows(),

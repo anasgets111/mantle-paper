@@ -48,7 +48,7 @@ local function caret()
         { op = "M", points = { SW * 0.4, SH - 1 } },
         { op = "L", points = { SW * 0.6, 3 } },
     }, theme.BLUE, 2)
-    tick.animate = { opacity = { duration = 1000, keyframes = { 1, 1, 0.15, 1 }, loops = "infinite" } }
+    tick.animate = { opacity = { duration = 1000, keyframes = { 1, 1, { value = 0.15, duration = 0 }, 0.15 }, loops = "infinite" } }
     return tick
 end
 
@@ -194,12 +194,12 @@ return function(opts)
         -- pam_fprintd's lines ("Place your finger", "Failed to match") while its conversation runs.
         lines[#lines + 1] = row {
             spacing = theme.spacing.sm,
-            visible = source:map(function(s) return s.fingerprint ~= nil end, false),
+            visible = source:map(function(s) return s.fingerprint ~= nil and #s.fingerprint.messages > 0 end, false),
             children = {
                 icons.doodle(G.fingerprint, theme.icon.md, theme.INK_SOFT),
                 k.body(source:map(function(s)
                     local notes = s.fingerprint and s.fingerprint.messages or {}
-                    return #notes > 0 and notes[#notes].text or "Or touch the fingerprint reader"
+                    return #notes > 0 and notes[#notes].text or ""
                 end, ""), theme.font.label, { foreground = theme.INK_SOFT, align_v = "center", width = W - theme.lock.message_inset, elide = "end" }),
             },
         }

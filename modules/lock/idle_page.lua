@@ -51,7 +51,7 @@ local function stepper(stage)
     return row {
         spacing = theme.spacing.xs,
         align_v = "center",
-        on_wheel = function(_, steps) step(steps > 0 and 1 or -1) end,
+        on_wheel = util.notches(step),
         children = {
             tips.wrap(controls.disc_button { id = "lock.idle.less." .. stage.key, icon = G.less, size = theme.control.sm, seed = 3,
                 tooltip = "Shorter", on_click = function() step(-1) end }, "paper.disc.lock.idle.less." .. stage.key, "Shorter"),

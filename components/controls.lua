@@ -307,30 +307,18 @@ end
 
 -- Dropdown: a card-stock strip showing the current choice and a chevron. A click, Enter or Space
 -- opens `o.menu` (a `components/menu.lua` menu on the same surface) under it, the current option
--- ticked; the wheel steps through the options without opening it, unless `wheel = false`.
+-- ticked. No wheel: a stray scroll would change the setting.
 -- o = { id, options = { {value, label}, ... }, value = signal|plain, on_select = fn(v), menu, width?,
---       height?, label? (accessible name), empty? (text while no option matches), wheel?,
+--       height?, label? (accessible name), empty? (text while no option matches),
 --       elided? (an `elided` signal for the shown value, so a caller can tooltip a cut one) }
 function M.dropdown(o)
     local W, H = o.width or theme.controls.dropdown_w, o.height or theme.control.sm
     local hovered = hover_of("dropdown", o.id)
     local focus, mark = focus_mark("paper.dropdown." .. o.id, W, H, #o.id)
-    local function index(v)
-        for i, opt in ipairs(o.options) do
-            if opt[1] == v then return i end
-        end
-    end
     local current = util.lift(o.value, function(v)
-        local i = index(v)
-        return i and o.options[i][2] or (o.empty or "")
+        local opt = util.find(o.options, function(x) return x[1] == v end)
+        return opt and opt[2] or (o.empty or "")
     end)
-    -- Touchpads send fractions of a notch: a step waits for a whole one.
-    local notches = 0
-    local function step(by)
-        local i = index(util.get(o.value))
-        local to = o.options[i and i + by or (by > 0 and 1 or #o.options)]
-        if to and o.on_select then o.on_select(to[1]) end
-    end
     return rect {
         width = W,
         height = H,
@@ -353,14 +341,6 @@ function M.dropdown(o)
             end
             o.menu.open(r, items, { anchor = "bottom_left", gravity = "bottom_right", width = math.max(W + theme.control.sm, theme.controls.dropdown_menu_min_w) })
         end,
-        on_wheel = o.wheel ~= false and function(_, steps)
-            notches = notches + steps
-            while math.abs(notches) >= 1 do
-                -- Away from the user is up the list.
-                step(notches > 0 and -1 or 1)
-                notches = notches - (notches > 0 and 1 or -1)
-            end
-        end or nil,
         translate = hovered:map(function(v) return { y = v and -2 or 0 } end),
         animate = { translate = { duration = 140, easing = "out_cubic" } },
         children = {
@@ -408,7 +388,7 @@ function M.checkbox_row(o)
 end
 
 -- Slider: a pencil line with highlighter over the value and a red paper thumb.
--- o = { id, value = 0..1 signal|plain, on_change = fn(v, phase), width?, icon?, show_value?, max? }
+-- o = { id, value = 0..1 signal|plain, on_change = fn(v, phase), width?, icon?, show_value?, max?, step? }
 -- `max` is the percent a full bar reads (default 100): a sink's bar spans 0 to 150%.
 function M.slider(o)
     local W = o.width or theme.controls.slider_w
@@ -435,10 +415,11 @@ function M.slider(o)
         on_drag = function(r, p, phase) set(r, p, phase) end,
         on_click = function(r, _, p) set(r, p, "end") end,
         on_wheel = o.on_wheel,
-        -- Tab reaches it; arrows step 5%. Enter and Space would click its centre (50%), so they stop here.
+        -- Tab reaches it; arrows step 5% (`step`). Enter and Space would click its centre (50%), so they stop here.
         accessible_name = o.accessible_name or o.id,
         on_key = function(key)
-            local step = ({ Left = -0.05, Down = -0.05, Right = 0.05, Up = 0.05 })[key.name]
+            local by = o.step or 0.05
+            local step = ({ Left = -by, Down = -by, Right = by, Up = by })[key.name]
             if step and o.on_change then
                 o.on_change(math.max(0, math.min(1, (util.get(value) or 0) + step)), "end")
             end
