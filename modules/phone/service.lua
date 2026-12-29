@@ -108,7 +108,7 @@ android:on_change(function(s, previous)
         local critical = crossed(d, was, CRITICAL)
         if critical or crossed(d, was, LOW) then
             process.detach("notify-send", {
-                "-a", "Phone", "-i", "phone", "-u", critical and "critical" or "normal",
+                "-a", "Phone", "-i", "phone", "-u", critical and "critical" or "normal", "--",
                 d.name .. (critical and " battery critical" or " battery low"), string.format("%d%% left", d.battery),
             })
         end
@@ -120,7 +120,8 @@ android:on_change(function(s, previous)
                 popups[id] = true
                 process.run("notify-send", {
                     "-a", "Phone", "-i", "phone", "-t", "30000", "-p",
-                    "-A", "accept=Accept", "-A", "reject=Decline",
+                    -- `--`: the device picks its name, which could otherwise pass options and relabel Accept.
+                    "-A", "accept=Accept", "-A", "reject=Decline", "--",
                     d.name .. " wants to pair", "Accept only a phone you are pairing right now.",
                 }, function(line)
                     if tonumber(line) then
