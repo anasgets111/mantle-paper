@@ -61,10 +61,10 @@ local function level_row(kind, icon, muted_icon)
                 local d = current()
                 if d then audio:set_volume(d.id, math.floor(v * ceiling(kind) + 0.5)) end
             end,
-            on_wheel = util.notches(function(n)
+            on_wheel = util.by_hand(util.notches(function(n)
                 local d = current()
                 if d then audio:set_volume(d.id, nudge(d.volume, n, ceiling(kind))) end
-            end),
+            end)),
         },
     }, {
         rows.caption(audio:map(function(a)
@@ -209,10 +209,10 @@ local function app_rows()
                             width = theme.settings.sound_app_level_w,
                             value = live:map(function(s) return s and (s.volume or 0) / 100 or 0 end),
                             on_change = function(v) audio:set_app_volume(app.id, math.floor(v * 100 + 0.5)) end,
-                            on_wheel = util.notches(function(n)
+                            on_wheel = util.by_hand(util.notches(function(n)
                                 local now = live:get()
                                 if now then audio:set_app_volume(app.id, nudge(now.volume, n)) end
-                            end),
+                            end)),
                         },
                     }, {
                         c.checkbox_row {

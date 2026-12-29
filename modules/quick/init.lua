@@ -58,20 +58,20 @@ local function source_of(audio) return default_of(audio, "sources") end
 
 -- One wheel notch is 5%, as on the taskbar's volume icon. A source tops out at 100%.
 local function nudge(kind, ceiling)
-    return function(_, steps)
+    return util.by_hand(function(_, steps)
         local d = default_of(mantle.audio:get(), kind)
         if d then mantle.audio:set_volume(d.id, math.max(0, math.min(ceiling, (d.volume or 0) + steps * 5))) end
-    end
+    end)
 end
 local nudge_volume, nudge_mic = nudge("sinks", MAX_VOLUME), nudge("sources", 100)
 -- The taskbar's speaker wheel, so both stop at the same ceiling.
 M.nudge_volume = nudge_volume
 
 -- Whole notches: the level reads back as a whole percent, which would lose a touchpad's fractions.
-local nudge_brightness = util.notches(function(n)
+local nudge_brightness = util.by_hand(util.notches(function(n)
     local b = mantle.brightness:get()
     if b then mantle.brightness:set(math.max(1, math.min(100, b.percent + n * 5))) end
-end)
+end))
 
 -- Header ----------------------------------------------------------------------------------------
 

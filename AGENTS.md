@@ -67,7 +67,8 @@ live on the user's desktop (niri or Hyprland) and reloads on every save, while t
 
 ## Engine facts
 
-- Mouse wheel: `on_wheel = function(rect, steps, modifiers)`.
+- Mouse wheel: `on_wheel = function(rect, steps, modifiers, scroll)`. A control that sets a value wraps it in
+  `util.by_hand`, so it follows the hand under natural scrolling.
 - `capture { window = id, live = 4 }` needs an explicit `width`/`height`; give a title/icon fallback.
 - Popups: `parent` is the surface id; on a per-output panel a click opens it on the clicked
   instance. A hover popup (no click) uses `parent = "paper-taskbar@<output>"` and `grab = false`.

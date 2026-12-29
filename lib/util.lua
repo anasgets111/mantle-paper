@@ -107,6 +107,14 @@ function util.notches(fn)
     end
 end
 
+-- An `on_wheel` for a value: `fn` gets steps that rise as the hand moves up, also under natural scrolling, which
+-- reverses them. Mantle 0.21.0 and older, and Hyprland, don't say so; there the steps stay as they come.
+function util.by_hand(fn)
+    return function(r, steps, modifiers, scroll)
+        fn(r, scroll and scroll.inverted and -steps or steps, modifiers)
+    end
+end
+
 -- Whitespace off both ends. Parenthesised: `gsub` also returns its count.
 function util.trim(text)
     return (tostring(text or ""):gsub("^%s+", ""):gsub("%s+$", ""))

@@ -14,9 +14,9 @@ local STEP = 30 -- minutes per click or wheel notch
 local installed = nightlight.installed:map(function(v) return v ~= false end)
 local supported = nightlight.supported
 
-local nudge_warmth = util.notches(function(n)
+local nudge_warmth = util.by_hand(util.notches(function(n)
     nightlight.set_temperature((store.temperature:get() or 4000) - n * 250)
-end)
+end))
 
 -- A time picker: chevron discs either side of the time, the wheel steps it too.
 local function time_picker(key, name)
@@ -32,7 +32,7 @@ local function time_picker(key, name)
         spacing = theme.spacing.xxs,
         align_v = "center",
         accessible_name = name,
-        on_wheel = util.notches(step),
+        on_wheel = util.by_hand(util.notches(step)),
         children = {
             disc(-1, "chevron-left", "Earlier"),
             k.hand(store[key]:map(nightlight.format_time), theme.font.heading, {

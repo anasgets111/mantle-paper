@@ -65,10 +65,10 @@ local function brightness_rows()
                     width = theme.settings.brightness_slider_w,
                     value = mantle.brightness:map(function(b) return b.percent / 100 end, 0),
                     on_change = function(v) mantle.brightness:set(math.max(1, v * 100)) end,
-                    on_wheel = util.notches(function(n)
+                    on_wheel = util.by_hand(util.notches(function(n)
                         local b = mantle.brightness:get()
                         if b then mantle.brightness:set(math.max(1, math.min(100, b.percent + n * 5))) end
-                    end),
+                    end)),
                 },
             }),
         },

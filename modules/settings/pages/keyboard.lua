@@ -58,11 +58,11 @@ local function backlight_rows()
                     on_change = function(v) kbd:set_backlight(v * 100) end,
                     -- Many keyboard lights have 2 or 3 levels; a smaller step rounds back to where it was.
                     step = 0.3,
-                    on_wheel = util.notches(function(n)
+                    on_wheel = util.by_hand(util.notches(function(n)
                         local now = kbd:get()
                         local pct = now and now.backlight_percent
                         if pct then kbd:set_backlight(math.max(0, math.min(100, pct + n * 30))) end
-                    end),
+                    end)),
                 },
             }),
         },
