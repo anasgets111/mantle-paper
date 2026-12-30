@@ -304,9 +304,13 @@ mantle.updates:on_change(function(u, previous)
         saved:set("packages", u.packages)
     end
     local current = run:get()
-    -- An install this evaluation did not start, after the Renderer lost `run`.
-    if u.installing and (current.started_at == nil or current.finished_at) then
-        advance(model.start("system", {}, os.time(), u))
+    -- An install this evaluation did not start: one running, or one that ended while no shell ran: after the
+    -- last check and the last result shown. A check time also means the file has loaded.
+    local ended, checked = u.install_finished_at, u.last_successful_check
+    local missed = current.started_at == nil and ended and checked and ended > checked
+        and ended > (saved.last_install:get().at or 0)
+    if missed or u.installing and (current.started_at == nil or current.finished_at) then
+        advance(model.start("system", {}, u.install_started_at or ended or os.time(), u))
     end
     reconcile()
     if previous and previous.checking and not u.checking then
