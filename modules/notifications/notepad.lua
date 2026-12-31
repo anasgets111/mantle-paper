@@ -159,9 +159,20 @@ local function empty()
     }
 end
 
+-- What the list held when the pointer came over it; false while it is elsewhere. Arrivals wait for it to leave.
+local held = state("notifications.list_held", false)
+local LIST_HOVER = hover("notifications.list")
+held:set(false)
+computed({ LIST_HOVER }, function(over) return over end):on_change(function(over)
+    local places = over and {}
+    for _, r in ipairs(over and history.records:get() or {}) do places[r.key] = r.timestamp or 0 end
+    held:set(places)
+end)
+
 -- `now` is a signal of Unix time, stamped when the menu opens.
 function M.page(now)
-    local rows = computed({ history.records, mantle.applications, now }, function(records, applications, t)
+    local rows = computed({ history.records, mantle.applications, now, held }, function(records, applications, t, places)
+        records = feed.hold(records, places or nil)
         -- Number groups and notes by position, for bounded hover names.
         local groups, count = 0, 0
         return util.map(feed.sections(feed.groups(records, applications), t), function(r)
@@ -211,6 +222,7 @@ function M.page(now)
             rect {
                 width = "fill",
                 visible = has_any,
+                hover = LIST_HOVER,
                 -- The row cut by the bottom edge fades out rather than being sliced through its ink.
                 mask = {
                     gradient = "linear",

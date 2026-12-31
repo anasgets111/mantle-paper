@@ -246,8 +246,14 @@ function M.build(n, slot)
                         on_click = function() mantle.notifications:dismiss(n.id) end,
                     },
                 }, { anchor = "top_left", gravity = "bottom_left" })
-            elseif button == "middle" or not n.has_default_action then
+            elseif button == "middle" then
                 mantle.notifications:dismiss(n.id)
+            elseif st.draft:get().key == key and st.reply_pending:get() then
+                -- A reply is being written: a click beside the field must not lose it.
+                return
+            elseif not n.has_default_action then
+                -- Put away, and kept in the date menu.
+                if feed.kept_in_history(n) then st.hide(n) else mantle.notifications:dismiss(n.id) end
             else
                 mantle.notifications:invoke_action(n.id, "default")
             end

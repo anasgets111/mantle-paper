@@ -1,5 +1,5 @@
 -- The now-playing card under the calendar: cover pinned with tape, Caveat title, three paper discs.
--- Shown only while an MPRIS player runs; the playing one wins, else the longest-running.
+-- Shown only while an MPRIS player runs. It stays on its player until another starts while that one is not playing.
 local theme = require("theme")
 local k = require("lib.paper")
 local util = require("lib.util")
@@ -10,9 +10,27 @@ local M = {}
 
 local W, H = theme.notifications.media_w, theme.notifications.media_h
 
-M.player = mantle.mpris:map(function(mpris)
-    return util.find(mpris.players, function(p) return p.play_state == "playing" end) or mpris.players[1]
+local chosen = state("notifications.media_player", "")
+
+M.player = computed({ mantle.mpris, chosen }, function(mpris, id)
+    return util.find(mpris.players, function(p) return p.id == id end)
+        or util.find(mpris.players, function(p) return p.play_state == "playing" end) or mpris.players[1]
 end, nil)
+
+local was_playing = {}
+mantle.mpris:on_change(function(mpris)
+    local players = mpris and mpris.players or {}
+    local current = util.find(players, function(p) return p.id == chosen:get() end)
+    local now = {}
+    for _, p in ipairs(players) do
+        now[p.id] = p.play_state == "playing"
+        if now[p.id] and (not current or not was_playing[p.id] and current.play_state ~= "playing") then
+            current = p
+            chosen:set(p.id)
+        end
+    end
+    was_playing = now
+end)
 
 local function cover(p)
     local art = p.album_art_path ~= "" and image { source = p.album_art_path, fit = "cover", width = theme.notifications.media_art, height = theme.notifications.media_art }

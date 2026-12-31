@@ -24,9 +24,15 @@ local quick_open = quick.is_open
 computed({ HOVER, quick_open, st.reply_pending }, function(hovered, covered, pending) return hovered or covered or pending end)
     :on_change(function(hold) mantle.notifications:hold_expiry(hold and 300 or 0) end)
 
+-- The notes shown when the pointer came in or a reply began, as { [id] = slot }: they keep their places, and what
+-- arrives goes on top, away from the pointer. Empty while nothing is held.
+local held = state("notifications.held", {})
+-- Taken only on a push: a reload starts with none.
+held:set({})
+
 -- The newest unseen notes, oldest first so the newest lands at the bottom.
-local notes = computed({ mantle.notifications, st.seen, st.center_open, st.locked, st.sharing, quick_open, st.muted },
-    function(inbox, seen, center_open, locked, sharing, covered, muted)
+local notes = computed({ mantle.notifications, st.seen, st.center_open, st.locked, st.sharing, quick_open, st.muted, held },
+    function(inbox, seen, center_open, locked, sharing, covered, muted, places)
         -- The date menu shows them all; over the lock screen they would be readable without a password.
         if center_open or locked or covered then return {} end
         local dnd = inbox.dnd or sharing
@@ -35,15 +41,17 @@ local notes = computed({ mantle.notifications, st.seen, st.center_open, st.locke
         local shown = {}
         for _, n in ipairs(inbox.feed) do
             local quiet = dnd and n.urgency ~= "critical" or silenced[feed.app_key(n)]
-            if not n.expired and not quiet and not seen[feed.key(n)] then
-                shown[#shown + 1] = n
-                if #shown == MAX_NOTES then break end
-            end
+            if not n.expired and not quiet and not seen[feed.key(n)] then shown[#shown + 1] = n end
         end
-        local out = {}
-        for i = #shown, 1, -1 do out[#out + 1] = { n = shown[i], slot = i } end
-        return out
+        return feed.stack(shown, places, MAX_NOTES)
     end, {})
+
+computed({ HOVER, st.reply_pending }, function(hovered, pending) return hovered or pending end)
+    :on_change(function(hold)
+        local places = {}
+        for _, item in ipairs(hold and notes:get() or {}) do places[tostring(item.n.id)] = item.slot end
+        held:set(places)
+    end)
 
 -- A note's field takes its text along when the note leaves; a kept draft would hold the keyboard.
 notes:on_change(function(shown)
@@ -101,7 +109,7 @@ return panel {
                         width = "fill",
                         spacing = theme.spacing.inset,
                         items = notes,
-                        limit = MAX_NOTES,
+                        limit = 2 * MAX_NOTES,
                         key = function(item) return feed.key(item.n) end,
                         each = function(item) return card.build(item.n, item.slot) end,
                     },

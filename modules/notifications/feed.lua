@@ -91,6 +91,52 @@ function M.app_key(notification)
     return notification.desktop_entry or notification.app_name or "?"
 end
 
+-- The popup stack from `shown` (newest first), top to bottom, as { n, slot } with the newest at the bottom. With
+-- `places` ({ [id] = slot }) held, those notes stay where they are and up to `most` newer ones go on top of them.
+function M.stack(shown, places, most)
+    local kept, newer = {}, {}
+    for _, n in ipairs(shown) do
+        if places[tostring(n.id)] then
+            kept[#kept + 1] = n
+        elseif #kept == 0 then
+            newer[#newer + 1] = n
+        end
+    end
+    local out = {}
+    if #kept == 0 then
+        for i = math.min(#shown, most), 1, -1 do out[#out + 1] = { n = shown[i], slot = i } end
+        return out
+    end
+    for i = math.max(1, #newer - most + 1), #newer do
+        out[#out + 1] = { n = newer[i], slot = most + #newer - i + 1 }
+    end
+    table.sort(kept, function(a, b) return places[tostring(a.id)] > places[tostring(b.id)] end)
+    for _, n in ipairs(kept) do out[#out + 1] = { n = n, slot = places[tostring(n.id)] } end
+    return out
+end
+
+-- `records` while the date menu's list is under the pointer: only those in `held` ({ [key] = timestamp }) and what
+-- replaced them, in the old one's place, so nothing moves. Nil `held` holds nothing.
+function M.hold(records, held)
+    if not held then return records end
+    local gone, out = {}, {}
+    for key, at in pairs(held) do gone[key] = at end
+    for _, r in ipairs(records or {}) do gone[r.key] = nil end
+    -- A replacement keeps the id, and ids start over with each session, so only a missing one's id counts.
+    local by_id = {}
+    for key, at in pairs(gone) do by_id[key:match("^[^:]*")] = at end
+    for _, r in ipairs(records or {}) do
+        local at = held[r.key] or by_id[r.key:match("^[^:]*")]
+        if at then
+            local copy = {}
+            for name, value in pairs(r) do copy[name] = value end
+            copy.timestamp = at
+            out[#out + 1] = copy
+        end
+    end
+    return out
+end
+
 -- What history keeps across restarts: display fields only. Actions and reply belong to the live
 -- sender, which a restart has disconnected.
 function M.record(notification)

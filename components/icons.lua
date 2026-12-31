@@ -69,7 +69,8 @@ function M.sticker(name, size)
                 rotate = util.lift(name, turn),
                 children = {
                     icon {
-                        name = name,
+                        -- An app whose icon isn't installed gets the plain one.
+                        name = util.lift(name, function(n) return { n or "", "application-x-executable" } end),
                         size = size,
                         -- The shader runs before the node's shadows, so the cut is cast from the inked art.
                         effect = ink,
@@ -181,6 +182,15 @@ local function wifi(level, off)
     }, off)
 end
 
+-- Joined, but nothing answers: a faint fan under a "!".
+local function wifi_alert()
+    return {
+        faint(arc(12, 19.5, 9.5, 228, 258), false), faint(arc(12, 19.5, 9.5, 282, 312), false),
+        faint(arc(12, 19.5, 14, 228, 260), false), faint(arc(12, 19.5, 14, 280, 312), false),
+        line(12, 5.5, 12, 14.5), dot(12, 19, 1.3),
+    }
+end
+
 local function speaker() return closed(3.5, 9.5, 7.5, 9.5, 12, 5, 12, 19, 7.5, 14.5, 3.5, 14.5) end
 
 local function volume(level)
@@ -258,6 +268,7 @@ end
 
 local GLYPHS = {
     ["wifi-off"] = function() return wifi(4, true) end,
+    ["wifi-alert"] = wifi_alert,
     ethernet = function()
         return {
             closed(3.5, 6, 20.5, 6, 20.5, 16, 16, 16, 16, 19.5, 8, 19.5, 8, 16, 3.5, 16),
