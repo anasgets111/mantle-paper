@@ -106,18 +106,24 @@ end
 -- An arithmetic query's answer as text, else nil. Adapted from the user's launcher calculator:
 -- the allowlist admits no identifier and `load` gets an empty `_ENV`, so nothing but arithmetic
 -- runs. `--` and `//` pass the allowlist but are a comment and floor division, so they are refused.
+-- A comma before three digits groups thousands; any other is a decimal point, as in "1,5".
 local ALLOWED = "^[%d%s%+%-%*/%(%)%.,%%%^]+$"
 
 function M.calc(input)
+    -- "2 x 3", "2 × 3" and "6 ÷ 2" as people type them, and "15% of 200".
+    input = input:lower():gsub("([%d%)])%s*x%s*%f[%d%(%.]", "%1*"):gsub("×", "*"):gsub("÷", "/")
+        :gsub("^([%d%.,]+)%s*%%%s*of%s+", "%1%%*")
     if not input:match(ALLOWED) or not input:match("%d") or not input:match("[%+%-%*/%^%%]") then return nil end
     if input:find("--", 1, true) or input:find("//", 1, true) then return nil end
     local expression = input
-        :gsub(",", "")
+        :gsub("%f[%d.][1-9]%d?%d?,[%d,.]+", function(n) return (n:gsub(",(%d%d%d)%f[%D]", "%1")) end)
+        :gsub("(%d),(%d)", "%1.%2")
         :gsub("%*%*", "^")
         :gsub("^%s*%+", "")
-        :gsub("(%d+%.?%d*)%%", "(%1/100)")
+        :gsub("%f[%d.]([%d%.]+)%%", "(%1/100)")
         -- Floats: Lua integers wrap.
-        :gsub("%d+%.?%d*", function(n) return n:find(".", 1, true) and n or (n .. ".0") end)
+        :gsub("[%d%.]+", function(n) return n:find(".", 1, true) and n or (n .. ".0") end)
+    if expression:find(",", 1, true) then return nil end
     local chunk = load("return " .. expression, "=calc", "t", {})
     if not chunk then return nil end
     local ok, value = pcall(chunk)

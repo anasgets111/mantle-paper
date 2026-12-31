@@ -142,9 +142,16 @@ function M.windows_of(ids, windows)
     return packed
 end
 
+-- A double-click opens an app once.
+local launched, launched_at = nil, 0
+
 function M.activate(item)
     if #item.wins == 0 then
-        if item.id then apps.launch(item.id) end
+        local now = mantle.clock:now()
+        if item.id and (item.id ~= launched or now - launched_at > 1) then
+            launched, launched_at = item.id, now
+            apps.launch(item.id)
+        end
         return
     end
     local id = M.next_window(item, 1)

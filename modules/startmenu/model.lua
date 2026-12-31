@@ -82,7 +82,10 @@ M.page = computed({ index, M.query, store.app_usage, M.view, apps.menu_pinned, r
     end, { title = "", layout = "list", items = {} })
 
 -- A new query or tab selects its first result when typing, nothing when browsing.
-local function reselect() M.selected:set(M.query:get():match("%S") and 1 or 0) end
+local function reselect()
+    M.selected:set(M.query:get():match("%S") and 1 or 0)
+    M.scroll:scroll_to(0)
+end
 M.query:on_change(reselect)
 M.view:on_change(reselect)
 
@@ -90,12 +93,17 @@ function M.close()
     ui_state.close_modal(M.KIND)
 end
 
+-- The menu still takes clicks while it fades out: the second of a double-click must not open it twice.
+local function closing() return ui_state.active_modal:get() ~= M.KIND end
+
 function M.launch(id, action)
+    if closing() then return end
     apps.launch(id, action)
     M.close()
 end
 
 function M.open_uri(uri)
+    if closing() then return end
     process.detach("xdg-open", { uri })
     M.close()
 end

@@ -113,6 +113,9 @@ local function move(key)
     return true
 end
 
+-- Enter empties the field after `on_submit`; with nothing opened, this puts the text back.
+local kept = nil
+
 local function search_line()
     return row {
         spacing = theme.spacing.snug,
@@ -128,14 +131,20 @@ local function search_line()
                 focus_target = model.search_focus,
                 on_change = function(text)
                     -- Enter empties the field after it closed the menu; the results stay for the fade.
-                    if not showing:get() then return end
+                    text, kept = kept or text, nil
+                    if not showing:get() or text == model.query:get() then return end
                     power.disarm()
                     model.query:set(text)
                 end,
                 -- Only a highlighted item: a bare Enter on the pinned page must not launch the first pin.
                 on_submit = function()
                     local chosen = model.selected:get()
-                    if chosen > 0 then model.activate(model.page:get().items[chosen]) end
+                    local item = chosen > 0 and model.page:get().items[chosen]
+                    if item then return model.activate(item) end
+                    local text = model.query:get()
+                    if text == "" then return end
+                    kept = text
+                    model.search_focus:set_text(text)
                 end,
                 -- The engine clears the text and drops focus on Escape; a clear keeps the menu open.
                 on_cancel = function(cleared)

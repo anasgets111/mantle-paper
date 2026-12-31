@@ -57,6 +57,8 @@ local function app_click(app)
     return function(r, button, p)
         if button == "right" then
             context.open(at_pointer(r, p), app)
+            -- The press took the keyboard from the search; it is there again once the note closes.
+            model.search_focus:request()
         elseif button == "left" then
             model.launch(app.id)
         end
@@ -87,6 +89,7 @@ function M.tile(item, i, items)
             -- A drag that comes to rest on its own cell still releases here; it is not a launch.
             if dragged then
                 dragged = false
+                model.search_focus:request()
                 return
             end
             click(r, button, p)
