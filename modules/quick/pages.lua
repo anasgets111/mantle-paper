@@ -28,6 +28,7 @@ local list_scroll = scroll("quick.page.list")
 -- Cleared when the sheet closes.
 M.reset = { M.page, armed, deadline, list_scroll }
 
+networks.scan_while(M.page:map(function(p) return p == "wifi" end))
 M.page:on_change(function(p)
     if p == "wifi" then net:scan() end
     -- Phones re-announce themselves, so one that just woke shows without waiting.
@@ -83,8 +84,9 @@ local PAGES = {
             local lines = networks.wifi_lines(width, tips, close)
             if not (n and n.wifi_enabled) then return lines, "Wi-Fi is off" end
             local dev = wifi_device(n)
-            if dev and dev.scanning then return lines, "Searching…" end
-            return lines, #lines == 0 and "No networks in range" or nil
+            if networks.no_internet(n) then return lines, "Connected, but no internet" end
+            -- Said only while there is nothing to show: it comes with every scan and would push the lines down.
+            return lines, #lines == 0 and (dev and dev.scanning and "Searching…" or "No networks in range") or nil
         end,
     },
     bluetooth = {
@@ -145,7 +147,8 @@ M.PROFILE_NAMES = { ["power-saver"] = "Power saver", balanced = "Balanced", perf
 local key = computed({ M.page, net, bt, audio, mantle.power, armed, mantle.clock, phone.key }, function(p, n, b, a, pw, _, _, ph)
     if p == "wifi" then
         local dev = wifi_device(n)
-        return networks.key("wifi", n, b) .. tostring(n and n.wifi_enabled) .. tostring(dev and dev.scanning)
+        return networks.key("wifi", n, b) .. tostring(n and n.wifi_enabled)
+            .. tostring(dev and dev.scanning and #networks.named(dev) == 0) .. tostring(networks.no_internet(n))
     elseif p == "bluetooth" then
         return networks.key("bluetooth", n, b) .. tostring(b and b.enabled)
     elseif p == "phone" then

@@ -3,6 +3,7 @@
 -- Phone: the KDE Connect phone link (`modules/settings/pages/phone.lua`), here because the notebook
 -- has no room for a twelfth tab. A search this page starts stops when the notebook closes.
 local theme = require("theme")
+local util = require("lib.util")
 local c = require("components.controls")
 local rows = require("modules.settings.rows")
 local ui_state = require("lib.ui_state")
@@ -23,6 +24,21 @@ if searching:get() and ui_state.active_modal:get() ~= "settings" then
     searching:set(false)
     bt:stop_discovery()
 end
+
+-- BlueZ ends it after `DiscoverableTimeout`, 180 s unless its settings say otherwise. 0: began unseen.
+local VISIBLE_SECONDS = 180
+local visible_since = state("settings.bluetooth.visible_since", 0)
+bt:on_change(function(b, was)
+    if was and b.discoverable ~= was.discoverable then
+        visible_since:set(b.discoverable and mantle.clock:now() or 0)
+    end
+end)
+local visible_words = computed({ bt, visible_since, mantle.clock }, function(b, since, clock)
+    if not b.discoverable then return "for 3 minutes at a time" end
+    local left = math.ceil(since + VISIBLE_SECONDS - clock.monotonic)
+    if since == 0 or left <= 0 then return "turns off by itself" end
+    return string.format("turns off in %d:%02d", left // 60, left % 60)
+end, "")
 
 local function name_of(d)
     return d.name ~= "" and d.name or d.mac
@@ -57,10 +73,24 @@ local function section(title, field, build)
     }
 end
 
+-- By name: BlueZ's own order changes as devices turn up. An address-only advert is noise in a list people read;
+-- BlueZ names those after the address, dashed.
+local function nearby(b)
+    local list = util.filter(b and b.discovered_devices, function(d)
+        return d.name ~= "" and not d.name:match("^%x%x%-%x%x%-%x%x%-")
+    end)
+    table.sort(list, function(x, y)
+        local left, right = x.name:lower(), y.name:lower()
+        if left ~= right then return left < right end
+        return x.mac < y.mac
+    end)
+    return list
+end
+
 local function search_rows()
     local found = bt:map(function(b)
         if not b.enabled then return "" end
-        return rows.key(b.discovered_devices, { "mac", "name", "busy", "blocked" })
+        return rows.key(nearby(b), { "mac", "name", "busy", "blocked" }) .. tostring(b.discovering)
     end, "")
     return column {
         width = "fill",
@@ -83,14 +113,10 @@ local function search_rows()
                 children = found:map(function()
                     local b = bt:get()
                     local list = {}
-                    for _, d in ipairs(b and b.discovered_devices or {}) do
-                        -- An address-only advert is noise in a list people read; BlueZ names those
-                        -- after the address, dashed.
-                        if d.name ~= "" and not d.name:match("^%x%x%-%x%x%-%x%x%-") then
-                            list[#list + 1] = device_row(d, d.blocked and { rows.caption("blocked") } or {
-                                rows.action("bt.pair." .. d.mac, "Pair", function() bt:pair(d.mac) end),
-                            })
-                        end
+                    for _, d in ipairs(nearby(b)) do
+                        list[#list + 1] = device_row(d, d.blocked and { rows.caption("blocked") } or {
+                            rows.action("bt.pair." .. d.mac, "Pair", function() bt:pair(d.mac) end),
+                        })
                     end
                     if #list == 0 then
                         list[1] = rows.note(b and b.discovering and "Looking…" or "Press Search to look for devices nearby.")
@@ -128,7 +154,7 @@ local function bluetooth_rows()
                         value = bt:map(function(b) return b.discoverable end, false),
                         on_toggle = function(on) bt:set_discoverable(on) end,
                     },
-                }),
+                }, { rows.caption(visible_words) }),
             },
         },
         section("Connected", "connected_devices", function(d)

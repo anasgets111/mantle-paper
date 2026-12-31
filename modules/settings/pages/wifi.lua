@@ -12,9 +12,6 @@ local networks = require("modules.quick.networks")
 
 local net = mantle.network
 
--- NetworkManager's activation steps, including the ones it starts itself (auto-connect, roaming).
-local CONNECTING = { prepare = true, config = true, need_auth = true, ip_config = true, ip_check = true, secondaries = true }
-
 local function wifi_device(n)
     return n and n.wifi_devices and n.wifi_devices[1]
 end
@@ -24,10 +21,10 @@ local function status(n)
     if not n.wifi_present then return "" end
     if not n.wifi_enabled then return "Off" end
     local dev = wifi_device(n)
-    if n.connecting_ssid then return "Joining " .. n.connecting_ssid .. "…" end
-    if dev and CONNECTING[dev.state] then return "Connecting" .. (dev.ssid and (" to " .. dev.ssid) or "") .. "…" end
+    local joining = networks.joining(n)
+    if joining then return joining end
     if dev and dev.ssid then
-        return "Connected to " .. dev.ssid .. (dev.wifi_ip and ("  ·  " .. dev.wifi_ip) or "")
+        return "Connected to " .. dev.ssid .. (networks.no_internet(n) and ", no internet" or "") .. (dev.wifi_ip and ("  ·  " .. dev.wifi_ip) or "")
     end
     return dev and dev.scanning and "Looking for networks…" or "Not connected"
 end
@@ -251,7 +248,7 @@ local function network_list(rest)
         local dev = wifi_device(n)
         if not n.wifi_present then return "absent" end
         if not (n.wifi_enabled and dev) then return "off" end
-        return (n.connecting_ssid or "") .. "#" .. rows.key(dev.available_networks, { "ssid", "active", "saved", "secure", "band" })
+        return (n.connecting_ssid or "") .. "#" .. rows.key(networks.named(dev), { "ssid", "active", "saved", "secure", "band" })
     end, "")
     return column {
         width = "fill",
@@ -263,18 +260,10 @@ local function network_list(rest)
                 local note = key == "absent" and "No Wi-Fi adapter found." or key == "off" and "Wi-Fi is off."
                 return { rows.note(note or "No networks in range.") }
             end
-            local named, first, others = {}, {}, {}
-            for _, ap in ipairs(dev.available_networks) do
-                if ap.ssid ~= "" then named[#named + 1] = ap end
-            end
-            for _, ap in ipairs(named) do
-                if ap.active then first[#first + 1] = ap end
-            end
-            for _, ap in ipairs(named) do
-                if not ap.active then
-                    local into = #first < SHOWN and first or others
-                    into[#into + 1] = ap
-                end
+            local first, others = {}, {}
+            for _, ap in ipairs(networks.named(dev)) do
+                local into = #first < SHOWN and first or others
+                into[#into + 1] = ap
             end
             local list = {}
             for _, ap in ipairs(rest and others or first) do list[#list + 1] = network_row(ap, n.connecting_ssid) end
@@ -351,6 +340,10 @@ local function vpn_error_row()
         },
     }
 end
+
+networks.scan_while(computed({ ui_state.modal_showing("settings"), state("settings.page", "wifi") }, function(open, page)
+    return open and page == "wifi"
+end, false))
 
 return {
     key = "wifi",

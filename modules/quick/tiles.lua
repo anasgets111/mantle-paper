@@ -206,8 +206,7 @@ return {
                 status = pending("wifi", wifi_on, computed({ network, wifi_switched_off }, function(n, hard)
                     if hard then return "Blocked by switch" end
                     if not (n and n.wifi_enabled) then return "" end
-                    if n.connecting_ssid then return "Joining " .. n.connecting_ssid .. "…" end
-                    return wifi_ssid(n) or "No network"
+                    return networks.joining(n) or networks.no_internet(n) and "No internet" or wifi_ssid(n) or "No network"
                 end, "")),
                 visible = has_wifi,
                 on_click = function()
@@ -313,7 +312,8 @@ return {
             local n = network:get()
             if not (n and n.wifi_enabled) then return "Wi-Fi is off" end
             local ssid = wifi_ssid(n)
-            return ssid and "Connected to " .. ssid or "Wi-Fi is on, no network joined"
+            return networks.joining(n) or ssid and "Connected to " .. ssid .. (networks.no_internet(n) and ", no internet" or "")
+                or "Wi-Fi is on, no network joined"
         end)
         return tiles
     end,

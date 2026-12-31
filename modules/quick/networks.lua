@@ -5,18 +5,54 @@ local theme = require("theme")
 local k = require("lib.paper")
 local icons = require("components.icons")
 local devices = require("modules.quick.devices")
+local util = require("lib.util")
 
 local M = {}
 
 local net, bt = mantle.network, mantle.bluetooth
 
-local function named_networks(n)
-    local dev = n and n.wifi_enabled and n.wifi_devices[1]
-    local list = {}
-    for _, ap in ipairs(dev and dev.available_networks or {}) do
-        if ap.ssid ~= "" then list[#list + 1] = ap end
-    end
+--- The networks a Wi-Fi device sees, hidden ones aside: joined, then saved, then by bars and name. Bars, not raw
+--- strength, so a scan doesn't swap rows under the pointer.
+function M.named(dev)
+    local list = util.filter(dev and dev.available_networks, function(ap) return ap.ssid ~= "" end)
+    table.sort(list, function(x, y)
+        if x.active ~= y.active then return x.active end
+        if x.saved ~= y.saved then return x.saved end
+        local left, right = icons.wifi_name(x.strength), icons.wifi_name(y.strength)
+        if left ~= right then return left > right end
+        return x.ssid:lower() < y.ssid:lower()
+    end)
     return list
+end
+
+local function named_networks(n) return M.named(n and n.wifi_enabled and n.wifi_devices[1]) end
+
+-- NetworkManager's activation steps, including the ones it starts itself (waking up, auto-connect, roaming).
+local CONNECTING = { prepare = true, config = true, need_auth = true, ip_config = true, ip_check = true, secondaries = true }
+
+--- "Joining Home…" while the Wi-Fi joins something, else nil.
+function M.joining(n)
+    local dev = n and n.wifi_enabled and n.wifi_devices[1]
+    local ssid = n and n.connecting_ssid or dev and CONNECTING[dev.state] and (dev.ssid or "")
+    return ssid and (ssid == "" and "Joining…" or "Joining " .. ssid .. "…") or nil
+end
+
+--- Connected, but nothing answers past the router. Only NetworkManager's own check can tell.
+function M.no_internet(n)
+    return n ~= nil and n.connected and n.connectivity_check
+        and (n.connectivity == "limited" or n.connectivity == "portal")
+end
+
+--- Looks for networks again every 10 s while `shown`, so a hotspot switched on meanwhile turns up.
+function M.scan_while(shown)
+    local again = nil
+    local function follow(on)
+        if again then again:cancel() end
+        again = on and interval(10000, function() net:scan() end) or nil
+    end
+    shown:on_change(follow)
+    -- A reload drops the timer.
+    if shown:get() then follow(true) end
 end
 
 --- Why a join failed, in plain words. A key of the wrong length comes back as a raw D-Bus error.
@@ -42,16 +78,21 @@ function M.set_bluetooth(on)
     bt:set_enabled(on)
 end
 
--- A failed connect only ends `busy`, so the device is still in the unconnected list, idle.
-bt:on_change(function(b, was)
+-- A failed connect or pairing only ends `busy`, so the device is still in the list it was in, idle.
+local function tell_failed(b, was, list, action, title, body)
     local trying = {}
-    for _, d in ipairs(was and was.paired_devices or {}) do trying[d.mac] = d.busy == "connecting" end
-    for _, d in ipairs(b.enabled and b.paired_devices or {}) do
+    for _, d in ipairs(was and was[list] or {}) do trying[d.mac] = d.busy == action end
+    for _, d in ipairs(b.enabled and b[list] or {}) do
         if trying[d.mac] and not d.busy then
-            process.detach("notify-send", { "-a", "Bluetooth", "-i", "bluetooth", "Couldn't connect " .. bt_name(d),
-                "Check that it is on, nearby and not in use by another device." })
+            process.detach("notify-send", { "-a", "Bluetooth", "-i", "bluetooth", title .. " " .. bt_name(d), body })
         end
     end
+end
+bt:on_change(function(b, was)
+    tell_failed(b, was, "paired_devices", "connecting", "Couldn't connect",
+        "Check that it is on, nearby and not in use by another device.")
+    tell_failed(b, was, "discovered_devices", "pairing", "Couldn't pair",
+        "Put it in pairing mode, keep it near and try again.")
 end)
 
 -- Paired devices, connected first, then by name. The capability splits them: `paired_devices` holds

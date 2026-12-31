@@ -4,6 +4,7 @@ local theme = require("theme")
 local k = require("lib.paper")
 local util = require("lib.util")
 local quick = require("modules.quick")
+local networks = require("modules.quick.networks")
 local notifications = require("modules.notifications")
 local icons = require("modules.taskbar.icons")
 local kit = require("components.icons")
@@ -19,7 +20,8 @@ local now = mantle.clock:map(function(s) return s.time end, os.time())
 
 -- Doodle names for the live levels. Pure, so every name they can return is a known glyph.
 function M.wifi_name(n)
-    if not n or not n.connected then return "wifi-off" end
+    if not n or not n.connected then return networks.joining(n) and "wifi-0" or "wifi-off" end
+    if networks.no_internet(n) then return "wifi-alert" end
     if n.ssid == "Ethernet" then return "ethernet" end
     for _, d in ipairs(n.wifi_devices or {}) do
         if d.connected then return kit.wifi_name(d.strength) end
@@ -46,7 +48,7 @@ local function status_text()
     local parts = {}
     local n = mantle.network:get()
     if not n or not n.connected then
-        parts[1] = "Offline"
+        parts[1] = networks.joining(n) or "Offline"
     elseif n.ssid == "Ethernet" then
         parts[1] = "Wired"
     else
@@ -56,6 +58,7 @@ local function status_text()
         end
         parts[1] = "Wi-Fi: " .. (n.ssid or "?") .. (strength and (" (" .. strength .. "%)") or "")
     end
+    if networks.no_internet(n) then parts[1] = parts[1] .. ", no internet" end
     local b = mantle.bluetooth:get()
     if b and b.available then parts[#parts + 1] = b.enabled and "Bluetooth on" or "Bluetooth off" end
     local req, linked = phone.requests:get(), phone.first:get()
