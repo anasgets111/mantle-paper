@@ -6,6 +6,9 @@
 local theme = require("theme")
 local k = require("lib.paper")
 local util = require("lib.util")
+local level = require("lib.volume")
+local battery_lib = require("lib.battery")
+local osd = require("modules.osd.service")
 local icons = require("components.icons")
 local controls = require("components.controls")
 local ui_state = require("lib.ui_state")
@@ -19,7 +22,7 @@ local recorder = require("modules.recorder")
 local M = {}
 
 local W = theme.quick.width
-local MAX_VOLUME = 150
+local MAX_VOLUME = level.ceiling("sinks")
 local POPUP_PAD, PAD, GAP = theme.quick.popup_pad, theme.quick.pad, theme.quick.gap
 local sheet_scroll = scroll("quick.sheet")
 local anchor_output = state("quick.output", "")
@@ -56,21 +59,19 @@ local function default_of(audio, kind) return util.active(audio and audio[kind])
 local function sink_of(audio) return default_of(audio, "sinks") end
 local function source_of(audio) return default_of(audio, "sources") end
 
--- One wheel notch is 5%, as on the taskbar's volume icon. A source tops out at 100%.
-local function nudge(kind, ceiling)
-    return util.by_hand(function(_, steps)
-        local d = default_of(mantle.audio:get(), kind)
-        if d then mantle.audio:set_volume(d.id, math.max(0, math.min(ceiling, (d.volume or 0) + steps * 5))) end
-    end)
-end
-local nudge_volume, nudge_mic = nudge("sinks", MAX_VOLUME), nudge("sources", 100)
+local nudge_volume, nudge_mic = level.wheel("sinks"), level.wheel("sources")
 -- The taskbar's speaker wheel, so both stop at the same ceiling.
 M.nudge_volume = nudge_volume
 
+-- Never fully dark from here: 1% keeps the screen readable enough to turn it back up.
+local function set_brightness(percent)
+    osd.brightness_by_hand()
+    mantle.brightness:set(math.max(1, math.min(100, math.floor(percent + 0.5))))
+end
 -- Whole notches: the level reads back as a whole percent, which would lose a touchpad's fractions.
 local nudge_brightness = util.by_hand(util.notches(function(n)
     local b = mantle.brightness:get()
-    if b then mantle.brightness:set(math.max(1, math.min(100, b.percent + n * 5))) end
+    if b then set_brightness(b.percent + n * 5) end
 end))
 
 -- Header ----------------------------------------------------------------------------------------
@@ -78,10 +79,11 @@ end))
 local function battery_line(b)
     if not b.present then return "Plugged in" end
     local s = b.percent .. "%"
-    local left = b.state == "discharging" and b.time_to_empty or b.state == "charging" and b.time_to_full
+    local to_full, stop = battery_lib.charge_left(b)
+    local left = b.state == "discharging" and b.time_to_empty or to_full
     if left and left > 0 then
         s = s .. string.format(" · %d:%02d %s", left // 3600, left // 60 % 60,
-            b.state == "charging" and "to full" or "left")
+            not to_full and "left" or stop < 100 and "to " .. stop .. "%" or "to full")
     end
     return s
 end
@@ -192,10 +194,7 @@ local volume = row {
                 local s = sink_of(a)
                 return s and (s.volume or 0) / MAX_VOLUME or 0
             end, 0),
-            on_change = function(v)
-                local s = sink_of(mantle.audio:get())
-                if s then mantle.audio:set_volume(s.id, math.floor(v * MAX_VOLUME + 0.5)) end
-            end,
+            on_change = function(v) level.set("sinks", v * MAX_VOLUME) end,
             on_wheel = nudge_volume,
         },
         percent_label(mantle.audio:map(function(a)
@@ -238,10 +237,7 @@ local mic = row {
                 local s = source_of(a)
                 return s and (s.volume or 0) / 100 or 0
             end, 0),
-            on_change = function(v)
-                local s = source_of(mantle.audio:get())
-                if s then mantle.audio:set_volume(s.id, math.floor(v * 100 + 0.5)) end
-            end,
+            on_change = function(v) level.set("sources", v * 100) end,
             on_wheel = nudge_mic,
         },
         percent_label(mantle.audio:map(function(a)
@@ -263,8 +259,7 @@ local brightness = row {
             width = SLIDER_W,
             show_value = false,
             value = mantle.brightness:map(function(b) return b.percent / 100 end, 0),
-            -- Never fully dark from a slider: 1% keeps the screen readable enough to drag back.
-            on_change = function(v) mantle.brightness:set(math.max(1, math.floor(v * 100 + 0.5))) end,
+            on_change = function(v) set_brightness(v * 100) end,
             on_wheel = nudge_brightness,
         },
         percent_label(mantle.brightness:map(function(b) return b.percent .. "%" end, "")),

@@ -15,7 +15,8 @@ live on the user's desktop (niri or Hyprland) and reloads on every save, while t
   context menu on a popup, with submenus), `components/modal.lua` + `modules/modal_host.lua`,
   `lib/ui_state.lua` (`active_modal`, `toggle_modal`, `close_modal`, `on_modal_close`),
   `lib/apps.lua` (pins, launch, entry lookup), `lib/store.lua`, `lib/util.lua`,
-  `lib/identity.lua` (user full name/host), `lib/compositor.lua` (logout per compositor).
+  `lib/identity.lua` (user full name/host), `lib/compositor.lua` (logout per compositor), `lib/session.lua` (suspend,
+  restart, shut down, and why one was refused), `lib/volume.lua` (the default output and input level).
 - Mantle API: the engine's `lua-meta/*.lua` stubs are the exact truth for every node property,
   signal and capability; its `docs/` explain them. Never guess a property name; grep the stubs.
 
@@ -73,7 +74,7 @@ live on the user's desktop (niri or Hyprland) and reloads on every save, while t
 - Popups: `parent` is the surface id; on a per-output panel a click opens it on the clicked
   instance. A hover popup (no click) uses `parent = "paper-taskbar@<output>"` and `grab = false`.
 - Tray: call `mantle.tray:menu_will_show(...)` before showing a dbusmenu; children can be lazy.
-- Reboot, poweroff, suspend: `process.detach("systemctl", {...})`. Hide hibernate when logind
+- Reboot, poweroff, suspend: `lib/session.lua`. Hide hibernate when logind
   reports `CanHibernate=na`.
 - `WindowEntry` has no geometry.
 - No recent-files feed: parse `~/.local/share/recently-used.xbel` with `file.read` on open.

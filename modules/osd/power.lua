@@ -3,7 +3,10 @@
 local osd = require("modules.osd.service")
 local paths = require("lib.paths")
 local store = require("lib.store")
+local apps = require("lib.apps")
 local util = require("lib.util")
+local session = require("lib.session")
+local at_most = require("lib.battery").at_most
 
 -- Brightness: what was in use on the source being left is what it gets back next time, so a
 -- hand-picked level sticks per source; the first time on battery dims to 40 % (never brightens).
@@ -47,17 +50,51 @@ local LOW, CRITICAL, SUSPEND = 20, 10, 5
 -- `charging` to `pending_charge` step as reaching the limit, so the pause shows once per plug-in.
 local pause_shown = state("osd.battery_pause_shown", false)
 
-local function draining_at_most(battery, percent)
-    return battery ~= nil and battery.present and battery.percent <= percent
-        and (battery.state == "discharging" or battery.state == "empty")
-end
-
 local function notify(summary, body, critical)
     process.detach("notify-send", {
         "-a", "Battery", "-i", critical and "battery-caution" or "battery-low",
         "-u", critical and "critical" or "normal", summary, body,
     })
 end
+
+-- `state`, so a reload keeps a sleep still to come.
+local sleep_pending = state("osd.battery_sleep_pending", false)
+local sleep_timer = nil
+
+local function forget_sleep()
+    if sleep_timer then sleep_timer:cancel() end
+    sleep_timer = nil
+    sleep_pending:set(false)
+end
+
+-- A minute to plug in. While an app blocks sleep it asks again each minute, and says so once (`told`).
+local function sleep_soon(told)
+    if sleep_timer then sleep_timer:cancel() end
+    sleep_pending:set(true)
+    local armed_at = os.time()
+    sleep_timer = timer(60000, function()
+        if not at_most(mantle.battery:get(), SUSPEND) then return forget_sleep() end
+        -- The timer stands still during a sleep, so after a wake only its last seconds would be left.
+        if os.time() - armed_at > 90 then return sleep_soon(told) end
+        local function refused(title)
+            if not told then notify("Plug in now", title, true) end
+            sleep_soon(true)
+        end
+        -- Asked before locking: a refusal after it would leave the note behind the lock.
+        local holds = mantle.idle:get()
+        if holds and holds.sleep_inhibited then
+            local holder = (holds.sleep_inhibitors or {})[1]
+            local who = holder and apps.label(mantle.applications:get(), holder.who) or ""
+            return refused((who ~= "" and who or "An app") .. " is keeping the computer awake")
+        end
+        -- Locked first: with idle off nothing else locks before the lid opens again.
+        mantle.lock:lock()
+        session.run("suspend", function(problem)
+            if problem then refused(problem.title) else forget_sleep() end
+        end)
+    end)
+end
+if sleep_pending:get() then sleep_soon(false) end
 
 -- Mains state is `mantle.power` (UPower's `OnBattery`), not the battery's own state.
 mantle.power:on_change(function(power, previous)
@@ -68,6 +105,12 @@ mantle.power:on_change(function(power, previous)
     local battery = mantle.battery:get()
     if not (battery and battery.present) then return end
     pause_shown:set(false)
+    if not power.on_battery then
+        forget_sleep()
+        for _, n in ipairs((mantle.notifications:get() or {}).feed or {}) do
+            if n.app_name == "Battery" then mantle.notifications:dismiss(n.id) end
+        end
+    end
     switch_source()
     osd.show("battery", {
         icon = power.on_battery and "battery-" .. math.max(0, math.min(4, math.floor((battery.percent + 12) / 25)))
@@ -88,14 +131,13 @@ mantle.battery:on_change(function(battery, previous)
         osd.show("battery", { icon = "battery-4", text = "Fully charged" })
     end
     local function crossed(percent)
-        return draining_at_most(battery, percent) and not draining_at_most(previous, percent)
+        return at_most(battery, percent) and not at_most(previous, percent)
     end
     -- Starting already low warns but never sleeps: they have only just logged in.
     if previous and crossed(SUSPEND) then
-        -- Locked first: with idle off nothing else locks before the lid opens again.
-        mantle.lock:lock()
-        process.detach("systemctl", { "suspend" })
-    elseif crossed(CRITICAL) or draining_at_most(battery, SUSPEND) and battery.percent < previous.percent then
+        notify("Battery almost empty", "Sleeping in a minute. Plug in to keep going.", true)
+        sleep_soon(false)
+    elseif crossed(CRITICAL) or at_most(battery, SUSPEND) and battery.percent < previous.percent then
         -- Woken after that sleep and still unplugged, each percent warns again.
         notify("Battery critical", battery.percent > SUSPEND
             and string.format("Plug in now: the laptop sleeps at %d%%", SUSPEND)

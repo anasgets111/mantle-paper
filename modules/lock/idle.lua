@@ -9,6 +9,7 @@
 local paths = require("lib.paths")
 local util = require("lib.util")
 local apps = require("lib.apps")
+local recording = require("modules.recorder.service").recording
 local G = require("modules.lock.glyphs")
 
 local idle = {}
@@ -174,12 +175,14 @@ local PRIVACY = { { "camera_users", "camera" }, { "microphone_users", "microphon
 
 -- Reasons this config would hold the session awake for. Camera/mic/screen holds are automatic
 -- actions, so they wait for "Automatic actions"; the manual hold is a direct request and does not.
-local function own_reasons(privacy, settings, manual)
+-- `recorded`: our own recorder captures without PipeWire, so `mantle.privacy` misses it.
+local function own_reasons(privacy, settings, manual, recorded)
     local reasons = manual and { "you asked" } or {}
     if settings.enabled and settings.privacy_auto_inhibit then
         for _, source in ipairs(PRIVACY) do
             if #((privacy or {})[source[1]] or {}) > 0 then reasons[#reasons + 1] = source[2] end
         end
+        if recorded then reasons[#reasons + 1] = "screen recording" end
     end
     return reasons
 end
@@ -196,7 +199,9 @@ local function foreign_reasons(reasons, settings, foreign, applications)
     local function add(list)
         for _, holder in ipairs(list or {}) do
             local who = apps.label(applications, holder.who)
-            local name = who ~= "" and who or holder.why ~= "" and holder.why or "another app"
+            -- A window's hold names no app; the engine says "the compositor is holding off...".
+            local name = who ~= "" and who or holder.why:find("^the compositor") and "an open window"
+                or holder.why ~= "" and holder.why or "another app"
             if not seen[name] then
                 seen[name] = true
                 reasons[#reasons + 1] = name
@@ -209,18 +214,20 @@ local function foreign_reasons(reasons, settings, foreign, applications)
 end
 
 --- Everything named as holding the session awake, ours and other apps'.
-idle.reasons = computed({ mantle.privacy, idle.settings, idle.manual, mantle.idle, mantle.applications }, function(privacy, settings, manual, foreign, applications)
-    return foreign_reasons(own_reasons(privacy, settings, manual), settings, foreign, applications)
-end, {})
+idle.reasons = computed({ mantle.privacy, idle.settings, idle.manual, recording, mantle.idle, mantle.applications },
+    function(privacy, settings, manual, recorded, foreign, applications)
+        return foreign_reasons(own_reasons(privacy, settings, manual, recorded), settings, foreign, applications)
+    end, {})
 
 --- Every hold but the manual one: automatic camera/mic/screen holds and other apps, by name.
-idle.others = computed({ mantle.privacy, idle.settings, mantle.idle, mantle.applications }, function(privacy, settings, foreign, applications)
-    return foreign_reasons(own_reasons(privacy, settings, false), settings, foreign, applications)
-end, {})
+idle.others = computed({ mantle.privacy, idle.settings, recording, mantle.idle, mantle.applications },
+    function(privacy, settings, recorded, foreign, applications)
+        return foreign_reasons(own_reasons(privacy, settings, false, recorded), settings, foreign, applications)
+    end, {})
 
 --- Make our logind hold match our reasons. The one writer, so the take/release count stays right.
 function idle.sync_inhibit()
-    local want = #own_reasons(mantle.privacy:get(), idle.read(store.idle:get()), idle.manual:get()) > 0
+    local want = #own_reasons(mantle.privacy:get(), idle.read(store.idle:get()), idle.manual:get(), recording:get()) > 0
     if want == holding:get() then return end
     holding:set(want)
     if want then
@@ -236,6 +243,7 @@ function idle.set_manual(on)
 end
 
 mantle.privacy:on_change(idle.sync_inhibit)
+recording:on_change(idle.sync_inhibit)
 store.idle:on_change(idle.sync_inhibit)
 
 return idle

@@ -1,8 +1,9 @@
 -- What the OSD shows, from capability pushes: volume, output device, mic mute, brightness, keyboard
 -- backlight, caps/num lock, layout, Wi-Fi, Bluetooth and do not disturb; battery cards come from
--- `power.lua`. A less important entry is dropped while a more important one shows, so a held volume
--- key cannot swallow caps lock.
+-- `power.lua`. A less important entry is dropped for the first second of a more important one: what follows from
+-- the same event comes within it, a key press after it.
 local active = require("lib.util").active
+local ceiling = require("lib.volume").ceiling
 local volume_name = require("components.icons").volume_name
 
 local osd = {}
@@ -28,22 +29,24 @@ local PRIORITY = {
     volume = 3, brightness = 3, backlight = 3,
 }
 
--- A sink's ceiling: `set_volume` clamps there, so 150 fills the bar.
-local MAX_VOLUME = 150
+local MAX_VOLUME = ceiling("sinks")
+local RULING_SECONDS = 1
 
 osd.entry = state("osd.entry", { kind = "", icon = "", text = "" })
 -- `state:set` compares tables by value, so a repeated card (volume held at its ceiling) would not
 -- restart the timer: the count does. Starts false: an entry up at reload hides with no timer.
 local seq = state("osd.seq", 0)
+local shown_at = -RULING_SECONDS
 osd.visible = pulse(seq, 2000)
 
 -- `entry` = { icon, text, level? (0..100), mark? (0..1, a tick on the bar), off? }: `level`
 -- selects the bar layout, `off` dims the icon and the fill.
 function osd.show(kind, entry)
-    local current = osd.entry:get()
-    if osd.visible:get() and current.kind ~= kind and (PRIORITY[kind] or 9) > (PRIORITY[current.kind] or 9) then
+    local current, now = osd.entry:get(), mantle.clock:now()
+    if now - shown_at < RULING_SECONDS and current.kind ~= kind and (PRIORITY[kind] or 9) > (PRIORITY[current.kind] or 9) then
         return
     end
+    shown_at = now
     entry.kind = kind
     osd.entry:set(entry)
     seq:set(seq:get() + 1)
@@ -87,7 +90,12 @@ mantle.audio:on_change(function(audio, previous)
     end
 end)
 
+-- A slider beside the pointer says the level already. Its last push comes after the release.
+local by_hand_at = -1
+function osd.brightness_by_hand() by_hand_at = mantle.clock:now() end
+
 mantle.brightness:on_change(function(brightness, previous)
+    if mantle.clock:now() - by_hand_at < 1 then return end
     if previous and brightness.percent ~= previous.percent then
         osd.show("brightness", {
             icon = G.brightness, text = brightness.percent .. "%", level = brightness.percent,

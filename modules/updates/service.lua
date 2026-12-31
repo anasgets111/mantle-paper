@@ -3,6 +3,7 @@
 -- signals the widget, popup and settings page draw.
 local paths = require("lib.paths")
 local util = require("lib.util")
+local session = require("lib.session")
 local model = require("modules.updates.model")
 local tools = require("modules.updates.tools")
 
@@ -224,7 +225,7 @@ end
 -- ponytail: no fake guard can stop the second click once the overlay is off, so tests only arm it.
 function S.restart()
     if S.faking() then return end
-    process.detach("systemctl", { "reboot" })
+    session.ask("reboot")
 end
 
 -- Settings ----------------------------------------------------------------------------------------

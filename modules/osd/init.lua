@@ -51,6 +51,8 @@ local bar = rect {
 -- The tape is cut to whatever its row needs: the level layout's label has a fixed slot, so a held
 -- key never moves the torn ends.
 local strip = rect {
+    -- It lands on what the pointer rests on, such as a video's controls.
+    hittable = false,
     height = H,
     align_h = "center",
     align_v = "start",

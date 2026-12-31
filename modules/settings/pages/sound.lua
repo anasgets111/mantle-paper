@@ -3,6 +3,7 @@
 local theme = require("theme")
 local c = require("components.controls")
 local util = require("lib.util")
+local level = require("lib.volume")
 local rows = require("modules.settings.rows")
 local tips = require("modules.settings.tips")
 local icons = require("modules.settings.icons")
@@ -19,17 +20,15 @@ local function active(a, kind)
     return util.active(a and a[kind])
 end
 
--- A sink goes to 150% (boost), as in quick settings; a source to 100%.
-local function ceiling(kind) return kind == "sinks" and 150 or 100 end
-
 -- One wheel notch is 5%, as on the taskbar's volume icon.
-local function nudge(volume, notches, max)
-    return math.max(0, math.min(max or 100, math.floor((volume or 0) + notches * 5 + 0.5)))
+local function nudge(volume, notches)
+    return math.max(0, math.min(100, math.floor((volume or 0) + notches * 5 + 0.5)))
 end
 
 -- Volume and mute of whichever device is the default: one row that follows the dropdown.
 local function level_row(kind, icon, muted_icon)
     local function current() return active(audio:get(), kind) end
+    local max = level.ceiling(kind)
     return rows.line({
         tips.wrap(c.disc_button {
             id = "settings.sound.mute." .. kind,
@@ -54,17 +53,11 @@ local function level_row(kind, icon, muted_icon)
             width = theme.settings.sound_level_w,
             value = audio:map(function(a)
                 local d = active(a, kind)
-                return d and math.min(1, (d.volume or 0) / ceiling(kind)) or 0
+                return d and math.min(1, (d.volume or 0) / max) or 0
             end, 0),
-            max = ceiling(kind),
-            on_change = function(v)
-                local d = current()
-                if d then audio:set_volume(d.id, math.floor(v * ceiling(kind) + 0.5)) end
-            end,
-            on_wheel = util.by_hand(util.notches(function(n)
-                local d = current()
-                if d then audio:set_volume(d.id, nudge(d.volume, n, ceiling(kind))) end
-            end)),
+            max = max,
+            on_change = function(v) level.set(kind, v * max) end,
+            on_wheel = level.wheel(kind),
         },
     }, {
         rows.caption(audio:map(function(a)

@@ -8,6 +8,7 @@ local controls = require("components.controls")
 local tips = require("modules.startmenu.tips")
 local model = require("modules.startmenu.model")
 local compositor = require("lib.compositor")
+local session = require("lib.session")
 local ui_state = require("lib.ui_state")
 
 local M = {}
@@ -19,32 +20,17 @@ local pending = state("startmenu.power_armed", "")
 local deadline = state("startmenu.power_at", 0)
 M.reset = { pending, deadline }
 
--- pacman dies at once on a shutdown, leaving the system half replaced. Only while it holds its lock:
--- a download or build that hangs must not keep the computer on.
-local function unless_updating(command)
-    return function()
-        local u = mantle.updates:get()
-        if u and u.installing and u.install_current_step > 0 then
-            process.detach("sh", { "-c", [[if [ -e /var/lib/pacman/db.lck ]; then
-                notify-send -u critical "An update is installing" "Try again when it is done."
-            else systemctl "$1"; fi]], "sh", command })
-        else
-            process.detach("systemctl", { command })
-        end
-    end
-end
-
 local ACTIONS = {
     { key = "lock", label = "Lock", icon = "lock", stock = "plain",
         run = function() mantle.lock:lock() end },
     { key = "logout", label = "Log out", doing = "Logging out", icon = "logout", stock = "danger", confirm = true,
         run = function() compositor.detach("logout") end },
     { key = "suspend", label = "Suspend", icon = "suspend", stock = "plain",
-        run = function() process.detach("systemctl", { "suspend" }) end },
+        run = function() session.ask("suspend") end },
     { key = "reboot", label = "Restart", doing = "Restarting", icon = "reboot", stock = "danger", confirm = true,
-        run = unless_updating("reboot") },
+        run = function() session.ask("reboot") end },
     { key = "poweroff", label = "Shut down", doing = "Shutting down", icon = "poweroff", stock = "danger", confirm = true,
-        run = unless_updating("poweroff") },
+        run = function() session.ask("poweroff") end },
 }
 for _, a in ipairs(ACTIONS) do ACTIONS[a.key] = a end
 -- Quick settings' Power page lists the same actions.
@@ -113,7 +99,11 @@ local function stub(a, i)
         focus_ring = false,
         accessible_name = a.label,
         cursor = "pointer",
-        on_click = function() press(a) end,
+        on_click = function()
+            press(a)
+            -- The press took the keyboard from the search.
+            model.search_focus:request()
+        end,
         on_drag = model.track(slot),
         scale = model.sink(slot, 0.92),
         rotate = lit:map(function(v) return v and -2 or ((i % 3) - 1) * 0.6 end),

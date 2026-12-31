@@ -16,6 +16,7 @@ local FAILURE_PHRASES = {
     { "A package failed its signature check", "invalid or corrupted package", "signature from" },
     { "Some packages don't fit together yet; try again tomorrow", "could not satisfy dependencies",
         "conflicting dependencies" },
+    { "A mirror is missing a file; try again later", "error: 404" },
     { "Couldn't download; check the connection", "failed retrieving", "could not resolve host", "connection refused",
         "timed out", "cannot fetch updates" },
     { "Authentication failed", "authentication" },

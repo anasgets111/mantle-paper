@@ -5,10 +5,8 @@ local util = require("lib.util")
 local idle = require("modules.lock.idle")
 
 local since = state("lock.idle.since", 0)
--- Arming stamp per stage key (at most one), the stamp each stage fired for, and the profile the
--- stamp was taken under.
+-- Arming stamp per stage key (at most one), and the profile the stamp was taken under.
 local armed_at = state("lock.idle.armed_at", {})
-local fired_at = state("lock.idle.fired_at", {})
 local armed_profile = state("lock.idle.armed_profile", "")
 
 local function set_displays_powered(powered)
@@ -39,7 +37,6 @@ end, function(cause)
     if cause == "input" then set_displays_powered(true) end
     since:set(0)
     armed_at:set({})
-    fired_at:set({})
 end)
 
 mantle.clock:on_change(function(clock)
@@ -47,10 +44,7 @@ mantle.clock:on_change(function(clock)
     if started == 0 then return end
     local settings = idle.settings:get()
     if not settings.enabled or idle.sleep_held(settings, mantle.idle:get()) then
-        if next(armed_at:get()) ~= nil or next(fired_at:get()) ~= nil then
-            armed_at:set({})
-            fired_at:set({})
-        end
+        if next(armed_at:get()) ~= nil then armed_at:set({}) end
         return
     end
     local profile = idle.profile_of(mantle.power:get())
@@ -63,17 +57,16 @@ mantle.clock:on_change(function(clock)
     if armed then
         next_stamps[armed.key] = stamps[armed.key] or math.max(clock.monotonic, started)
     end
-    armed_at:set(next_stamps)
     -- Not while packages are being written (`modules/startmenu/power.lua`): it sleeps once they are.
     local updates = mantle.updates:get()
     local writing = updates and updates.installing and updates.install_current_step > 0
-    if armed and not (writing and armed.key == "suspend")
+    local due = armed and not (writing and armed.key == "suspend")
         and clock.monotonic - next_stamps[armed.key] >= armed.delay
-        and fired_at:get()[armed.key] ~= next_stamps[armed.key] then
-        -- Once per arming: a terminal stage stays armed after acting.
-        fired_at:set({ [armed.key] = next_stamps[armed.key] })
-        ACTIONS[armed.key]()
-    end
+    -- Firing starts the wait over: a laptop that woke with nobody there, or was refused sleep, tries again.
+    -- After a minute at least: two actions at the same second leave no wait between them. `monotonic` stands still asleep.
+    if armed and due then next_stamps[armed.key] = clock.monotonic + math.max(0, 60 - armed.delay) end
+    armed_at:set(next_stamps)
+    if armed and due then ACTIONS[armed.key]() end
 end)
 
 -- Dimming is a shade over every output rather than the backlight, so it works on an external

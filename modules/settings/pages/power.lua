@@ -3,6 +3,8 @@
 -- settings the lock builder owns (`modules/lock/idle_page.lua`).
 local theme = require("theme")
 local util = require("lib.util")
+local battery_lib = require("lib.battery")
+local osd = require("modules.osd.service")
 local c = require("components.controls")
 local rows = require("modules.settings.rows")
 local icons = require("modules.settings.icons")
@@ -51,6 +53,11 @@ local function profile_rows()
     }
 end
 
+local function set_brightness(percent)
+    osd.brightness_by_hand()
+    mantle.brightness:set(math.max(1, math.min(100, percent)))
+end
+
 -- `mantle.brightness` never pushes without a backlight, so the rows stay hidden on a desktop.
 local function brightness_rows()
     return column {
@@ -64,10 +71,10 @@ local function brightness_rows()
                     id = "settings.power.brightness",
                     width = theme.settings.brightness_slider_w,
                     value = mantle.brightness:map(function(b) return b.percent / 100 end, 0),
-                    on_change = function(v) mantle.brightness:set(math.max(1, v * 100)) end,
+                    on_change = function(v) set_brightness(v * 100) end,
                     on_wheel = util.by_hand(util.notches(function(n)
                         local b = mantle.brightness:get()
-                        if b then mantle.brightness:set(math.max(1, math.min(100, b.percent + n * 5))) end
+                        if b then set_brightness(b.percent + n * 5) end
                     end)),
                 },
             }),
@@ -79,7 +86,8 @@ local function battery_text(b)
     if not b.present then return "No battery: this machine runs on mains." end
     local parts = { b.percent .. "%", STATES[b.state] or "" }
     if b.state == "discharging" and b.time_to_empty then parts[#parts + 1] = duration(b.time_to_empty) .. " left" end
-    if b.state == "charging" and b.time_to_full then parts[#parts + 1] = "full in " .. duration(b.time_to_full) end
+    local to_full, stop = battery_lib.charge_left(b)
+    if to_full then parts[#parts + 1] = (stop < 100 and stop .. "% in " or "full in ") .. duration(to_full) end
     if b.health then parts[#parts + 1] = "health " .. b.health .. "%" end
     return table.concat(parts, "  ·  ")
 end
