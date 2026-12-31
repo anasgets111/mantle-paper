@@ -200,7 +200,7 @@ local function error_row()
                 icons.glyph("warning", theme.icon.md, theme.DEEP_RED),
                 rows.label(net:map(function(n)
                     local e = failure(n)
-                    return e and string.format("Couldn't join %s: %s", e.ssid, networks.join_error(e)) or ""
+                    return e and string.format("Couldn't join %s: %s", e.ssid, e.message) or ""
                 end, ""), { foreground = theme.DEEP_RED }),
             }),
         },

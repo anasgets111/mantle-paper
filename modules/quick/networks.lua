@@ -55,18 +55,13 @@ function M.scan_while(shown)
     if shown:get() then follow(true) end
 end
 
---- Why a join failed, in plain words. A key of the wrong length comes back as a raw D-Bus error.
-function M.join_error(e)
-    return e.message:find("wireless-security.psk", 1, true) and "a Wi-Fi password has 8 to 63 characters" or e.message
-end
-
 -- A failed join, or nil; a rejected key is asked again on the prompt's note instead.
 local function failed_join(n) return n and not n.password_ssid and n.connect_error or nil end
 
 net:on_change(function(n, was)
     local e = failed_join(n)
     if was and e and not failed_join(was) then
-        process.detach("notify-send", { "-a", "Wi-Fi", "-i", "network-wireless", "Couldn't join " .. e.ssid, M.join_error(e) })
+        process.detach("notify-send", { "-a", "Wi-Fi", "-i", "network-wireless", "Couldn't join " .. e.ssid, e.message })
     end
 end)
 
