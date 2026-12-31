@@ -4,6 +4,8 @@ local theme = require("theme")
 local k = require("lib.paper")
 local controls = require("components.controls")
 
+local ui_state = require("lib.ui_state")
+
 local outputs = mantle.outputs
 local M = {}
 
@@ -40,6 +42,29 @@ end
 --- Whether the note has something to say: a countdown or an error.
 M.showing = outputs:map(function(s) return s ~= nil and (s.pending ~= nil or s.error ~= nil) end, false)
 
+--- The connector the plug-in note asks about; "" while it doesn't.
+M.plugged = state("displays.plugged", "")
+
+--- Whether the note over the desktop is up: a plug-in, or a change that still waits once its page in Settings is shut.
+M.floating = computed({ outputs, M.plugged, ui_state.modal_showing("settings"), state("settings.page", "wifi") },
+    function(s, name, open, page)
+        return name ~= "" or s.pending ~= nil and not (open and page == "displays")
+    end, false)
+
+-- The engine's words for a person.
+local function problem(text)
+    if text:find("is the last lit screen", 1, true) then
+        return "This is the only screen that is on, so it stays on."
+    elseif text:find("have not changed yet", 1, true) then
+        return "The screen is still changing. Try again in a moment."
+    elseif text:find(": asked for ", 1, true) then
+        return "The screen could not do that, so it went back."
+    elseif text:find("was unplugged", 1, true) then
+        return "A screen was unplugged, so nothing was changed."
+    end
+    return text:sub(1, 1):upper() .. text:sub(2) .. (text:find("%.$") and "" or ".")
+end
+
 --- The note, `width` wide; `id` keeps each copy's control names apart, and `on_keep` runs when Keep is
 --- pressed, which the engine may still refuse through `error`. Hidden with nothing to say.
 function M.note(id, width, on_keep)
@@ -60,7 +85,7 @@ function M.note(id, width, on_keep)
                             local p = s and s.pending
                             return p and string.format("Keep this? Going back in %d s", p.seconds_left) or ""
                         end, ""), theme.font.title, { font_weight = theme.BOLD, width = "fill", visible = waiting }),
-                        k.body(outputs:map(function(s) return s and s.error or "" end, ""), theme.font.md, {
+                        k.body(outputs:map(function(s) return s and s.error and problem(s.error) or "" end, ""), theme.font.md, {
                             foreground = theme.DEEP_RED, width = "fill", wrap = "word",
                             visible = outputs:map(function(s) return s ~= nil and s.error ~= nil end, false),
                         }),

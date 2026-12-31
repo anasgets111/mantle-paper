@@ -66,18 +66,20 @@ local function strip_mnemonics(label)
     return ((label or ""):gsub("__", "\0"):gsub("_", ""):gsub("%z", "_"))
 end
 
-local function tray_items(tray_id, entries)
+-- `told` holds the submenus already announced: each announcement makes the engine read the menu again.
+local function tray_items(tray_id, entries, told)
     local list = {}
     for _, e in ipairs(entries or {}) do
         if e.menu_type == "separator" then
             list[#list + 1] = { separator = true }
         else
-            local children = #(e.children or {}) > 0 and tray_items(tray_id, e.children) or nil
+            local children = #(e.children or {}) > 0 and tray_items(tray_id, e.children, told) or nil
             local icon_name = e.icon_name
             if icon_name == "" then icon_name = nil end
             local checked
             if e.toggle_type ~= nil then checked = e.toggle_state == 1 end
             list[#list + 1] = {
+                id = e.id,
                 label = strip_mnemonics(e.label),
                 icon = icon_name,
                 checked = checked,
@@ -85,7 +87,8 @@ local function tray_items(tray_id, entries)
                 children = children,
                 on_click = function() mantle.tray:activate_menu_item(tray_id, e.id) end,
             }
-            if children then
+            if children and not told[e.id] then
+                told[e.id] = true
                 -- Apps that fill submenus lazily answer this before the submenu shows.
                 mantle.tray:menu_will_show(tray_id, e.id)
             end
@@ -101,18 +104,39 @@ function M.tray_label(item)
     return (entry and entry.name) or (base ~= "" and base) or "Tray item"
 end
 
--- ponytail: components/menu.lua draws one submenu level and snapshots the items when it opens, so a
--- deeper or lazily filled tray menu shows what the tray had at that moment. Upgrade: a menu that
--- reads `mantle.tray` live and nests popups per level.
-function M.open_tray(item, rect_)
-    mantle.tray:menu_will_show(item.id, 0)
-    open("tray:" .. item.id, rect_, tray_items(item.id, item.menu), { title = M.tray_label(item) })
+-- What a tray menu shows, as a key.
+local function menu_key(entries, parts)
+    parts = parts or {}
+    for _, e in ipairs(entries or {}) do
+        parts[#parts + 1] = table.concat({ e.id, e.label or "", e.menu_type or "", tostring(e.enabled),
+            tostring(e.toggle_state), e.icon_name or "" }, "\t")
+        parts[#parts + 1] = "("
+        menu_key(e.children, parts)
+        parts[#parts + 1] = ")"
+    end
+    return table.concat(parts, "\n")
 end
 
--- An app that quits takes its menu along.
+local told, drawn = {}, ""
+
+-- ponytail: components/menu.lua draws one submenu level, so a deeper tray menu can't be reached. Upgrade: popups
+-- nested per level.
+function M.open_tray(item, rect_)
+    mantle.tray:menu_will_show(item.id, 0)
+    told, drawn = {}, menu_key(item.menu)
+    open("tray:" .. item.id, rect_, tray_items(item.id, item.menu, told), { title = M.tray_label(item) })
+end
+
+-- An app that fills its menu only once asked sends the rest after it opened. One that quits takes its menu along.
 mantle.tray:on_change(function(tray)
     local id = menu.is_open:get() and (opened_for or ""):match("^tray:(.*)$")
-    if id and not util.find(tray and tray.items or {}, function(item) return item.id == id end) then menu.close() end
+    if not id then return end
+    local item = util.find(tray and tray.items or {}, function(item) return item.id == id end)
+    if not item then return menu.close() end
+    local key = menu_key(item.menu)
+    if key == drawn then return end
+    drawn = key
+    menu.update(tray_items(id, item.menu, told))
 end)
 
 -- The status icons' settings pages, opened in the settings notebook.

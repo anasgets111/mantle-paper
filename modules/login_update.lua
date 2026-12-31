@@ -3,6 +3,7 @@
 local theme = require("theme")
 local k = require("lib.paper")
 local controls = require("components.controls")
+local floating = require("modules.displays.pending").floating
 local wanted = require("login.version")
 
 local W = theme.prompt.width
@@ -95,6 +96,7 @@ return panel {
     layer = "overlay",
     anchor = { top = true },
     margin = { top = theme.spacing.xl },
-    visible = phase:map(function(name) return name ~= "" end),
+    -- The screens' note stands in the same place and can't wait.
+    visible = computed({ phase, floating }, function(name, screens) return name ~= "" and not screens end, false),
     child = rect { padding = theme.spacing.wide, children = phase:map(note) }, -- room for the shadow
 }

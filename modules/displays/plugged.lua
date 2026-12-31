@@ -2,19 +2,22 @@
 -- one, only the laptop, or the Displays page. A choice waits on the shared Keep / Undo note. The note
 -- sits at the top of the laptop panel, or of whichever screen is still on. It never takes the keyboard,
 -- so a plug-in can't steal typing; its disc closes it. Every plug-in asks, kept settings or not: what
--- suits a lecture hall's projector doesn't suit the TV at home.
+-- suits a lecture hall's projector doesn't suit the TV at home. A change made in Settings shows its Keep / Undo here
+-- too once that page is shut.
 local theme = require("theme")
 local k = require("lib.paper")
 local controls = require("components.controls")
 local icons = require("components.icons")
 local displays = require("modules.displays.pending")
+local idle = require("modules.lock.idle")
 local settings = require("modules.settings")
 local rows = require("modules.settings.rows")
 
 local outputs = mantle.outputs
 local W = theme.prompt.width
--- The new screen's connector name; "" while closed.
-local plugged = state("displays.plugged", "")
+local plugged = displays.plugged
+-- Some monitors leave while the screens are off and come back with them: they are not news.
+local waking = pulse(idle.blanked, 10000)
 -- Keep was pressed: the note closes once the change is saved, and stays if the engine refuses.
 local keeping = false
 -- A choice's second half: { on = names to wait for, off = the screen to turn off once they are lit }.
@@ -37,7 +40,7 @@ end
 --- The screen to ask about after a push, or nil: one connected since `before` (nil at start and
 --- reload), beside a laptop panel.
 local function offer(now, before)
-    if not before or not now or not laptop_of(now) then return nil end
+    if not before or not now or not laptop_of(now) or idle.blanked:get() or waking:get() then return nil end
     for _, o in ipairs(now.outputs) do
         if not find(before, o.name) and not displays.is_laptop(o.name) then return o.name end
     end
@@ -190,7 +193,7 @@ local function note(output)
         spacing = theme.spacing.sm,
         children = {
             rect {
-                visible = outputs:map(function(s) return s == nil or s.pending == nil end, true),
+                visible = computed({ outputs, plugged }, function(s, name) return name ~= "" and s.pending == nil end, false),
                 children = {
                     controls.sticky {
                         width = W,
@@ -216,6 +219,6 @@ return panel {
     layer = "overlay",
     anchor = { top = true },
     margin = { top = theme.spacing.xl },
-    visible = plugged:map(function(name) return name ~= "" end),
+    visible = displays.floating,
     child = function(output) return note(output) end,
 }

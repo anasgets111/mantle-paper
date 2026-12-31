@@ -129,7 +129,7 @@ function M.new(o)
     local sub_items = state(o.id .. ".sub.items", 0)
 
     -- Callbacks don't survive a state round trip as data, so the live item tables are kept here.
-    local live, live_sub = {}, {}
+    local live, live_sub, sub_of = {}, {}, nil
 
     local menu = {}
 
@@ -140,8 +140,8 @@ function M.new(o)
 
     local function pick(item, r)
         if item.children then
-            live_sub = item.children
-            sub_items:set(#live_sub)
+            live_sub, sub_of = item.children, item.id
+            sub_items:set(#live_sub + math.random())
             sub_anchor:set({ x = r.x, y = r.y, width = r.width, height = r.height })
             sub_open:set(true)
             return
@@ -161,6 +161,22 @@ function M.new(o)
         width:set(opts.width or WIDTH)
         items:set(#list + math.random()) -- a fresh value so the note rebuilds for every open
         open:set(true)
+    end
+
+    -- New rows for the open note, such as a tray app's that fills its menu late. An open submenu follows its row's `id`.
+    function menu.update(list)
+        if not open:get() then return end
+        live = list
+        items:set(#list + math.random())
+        if not sub_open:get() then return end
+        for _, item in ipairs(list) do
+            if item.id ~= nil and item.id == sub_of and item.children then
+                live_sub = item.children
+                sub_items:set(#live_sub + math.random())
+                return
+            end
+        end
+        sub_open:set(false)
     end
 
     menu.is_open = open
