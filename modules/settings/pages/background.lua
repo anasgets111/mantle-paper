@@ -46,7 +46,7 @@ local shown_fit = shown:map(function(s) return s:match("\n(.*)$") end)
 
 -- The default first, then the bundled ones and the folder's pictures, each with its place in the grid.
 local function entries(folder)
-    local list = { { path = wallpaper.DEFAULT, name = "wallpaper.jpg", label = "Evening" } }
+    local list = { { path = wallpaper.DEFAULT, name = "wallpaper.jpg", label = "Day" } }
     for _, name in ipairs(wallpaper.BUNDLED) do
         list[#list + 1] = { path = k.DIR .. "/img/backgrounds/" .. name .. ".jpg", name = name .. ".jpg", label = name }
     end

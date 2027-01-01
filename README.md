@@ -95,7 +95,7 @@ another one under Settings > Appearance > Background.
 
 `login/` is the login screen, `setup.sh` the desktop setup and `niri.kdl` its niri config. `shell.lua` wires the modules under `modules/`; shared drawing lives in `lib/paper.lua` and
 `components/`. Design rules: `DESIGN.md` and `AGENTS.md`. `python3 -I tools/make_assets.py`
-regenerates the grain, the default wallpaper and the cover placeholder in `img/`. The shell keeps its
+regenerates the grain and the cover placeholder in `img/`, `tools/make_wallpapers.py` the wallpapers. The shell keeps its
 state in `~/.local/state/paper-shell/` (`$XDG_STATE_HOME`).
 
 ## License

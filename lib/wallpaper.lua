@@ -10,7 +10,7 @@ local store = require("lib.store")
 local W = {}
 
 W.DEFAULT = k.DIR .. "/img/wallpaper.jpg"
--- In img/backgrounds, recoloured from the default.
+-- In img/backgrounds, the default at other times of day (`tools/make_wallpapers.py`).
 W.BUNDLED = { "Morning", "Lavender", "Night" }
 local HOME = os.getenv("HOME") or ""
 -- The picker's folder until one is chosen: `$PAPER_WALLPAPERS`, else ~/Pictures/Wallpapers.

@@ -21,42 +21,6 @@ def paper(w, h, base=(238, 228, 206)):
         d.line((x, y, x + l * math.cos(a), y + l * math.sin(a)), fill=c, width=1)
     return img.filter(ImageFilter.GaussianBlur(0.4))
 
-def sky(w, h):
-    img = Image.new("RGB", (w, h))
-    d = ImageDraw.Draw(img)
-    stops = [(0.0, (52, 74, 120)), (0.45, (120, 130, 170)), (0.7, (226, 160, 140)), (1.0, (245, 200, 150))]
-    for y in range(h):
-        t = y / (h - 1)
-        for (t0, c0), (t1, c1) in zip(stops, stops[1:]):
-            if t0 <= t <= t1:
-                k = (t - t0) / (t1 - t0)
-                d.line((0, y, w, y), fill=tuple(int(a + (b - a) * k) for a, b in zip(c0, c1)))
-                break
-    return img
-
-def hills(img, layers):
-    w, h = img.size
-    d = ImageDraw.Draw(img)
-    for base, amp, color, seed in layers:
-        r = random.Random(seed)
-        ph = [r.uniform(0, 6.28) for _ in range(3)]
-        pts = [(x, h * base - amp * (0.6 * math.sin(x / w * 5 + ph[0]) + 0.3 * math.sin(x / w * 13 + ph[1])
-                                     + 0.1 * math.sin(x / w * 41 + ph[2]))) for x in range(0, w + 8, 8)]
-        d.polygon(pts + [(w, h), (0, h)], fill=color)
-    return img
-
-def wallpaper(w, h):
-    img = hills(sky(w, h), [(0.72, 60, (70, 80, 110), 1), (0.82, 50, (45, 55, 70), 2), (0.92, 40, (28, 34, 40), 3)])
-    # Clouds: soft light ellipses.
-    over = Image.new("RGBA", (w, h))
-    d = ImageDraw.Draw(over)
-    for _ in range(40):
-        x, y = random.uniform(0, w), random.uniform(0, h * 0.55)
-        rw, rh = random.uniform(80, 360), random.uniform(14, 40)
-        d.ellipse((x - rw, y - rh, x + rw, y + rh), fill=(255, 225, 210, 30))
-    img = Image.alpha_composite(img.convert("RGBA"), over.filter(ImageFilter.GaussianBlur(18)))
-    return img.convert("RGB")
-
 def cover(s):
     """An album-cover placeholder: a pencil-ish circle and lines on paper."""
     img = paper(s, s, (225, 215, 195))
@@ -96,6 +60,5 @@ def grain(n=512):
 
 os.makedirs(OUT, exist_ok=True)
 grain().save(f"{OUT}/grain.png")
-wallpaper(3440, 1440).save(f"{OUT}/wallpaper.jpg", quality=90)
 cover(240).save(f"{OUT}/cover.png")
 print("ok")
