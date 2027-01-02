@@ -100,3 +100,6 @@ state in `~/.local/state/paper-shell/` (`$XDG_STATE_HOME`).
 ## License
 
 MIT, see `LICENSE`. Fonts: Caveat and Kalam, SIL Open Font License (licences in `fonts/`).
+
+Film music: "Daily Beetle" by Kevin MacLeod (incompetech.com), edited,
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
