@@ -1,6 +1,5 @@
 
-https://github.com/user-attachments/assets/c40fe32c-431b-4d5e-a219-47b8a352634b
-
+https://github.com/user-attachments/assets/bb4985d2-692a-4e51-83a1-6b8452a59ca2
 
 
 # Paper shell
